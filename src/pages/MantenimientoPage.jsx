@@ -192,6 +192,15 @@ function Registros({ pagina }) {
 
       <div className="toolbar">
         <div className="np-resumen">{filas.length} registros</div>
+        <div className="toolbar-acciones">
+          <button className="np-btn-calendario" onClick={() => abrir()}>
+            <Plus size={18} aria-hidden="true" /> Registrar
+          </button>
+        </div>
+      </div>
+
+      {/* Filtros sobre la esquina izquierda de la tabla (usuario, 2026-11-26). */}
+      <div className="gm-filtros">
         <div className="fz-campo-tipo">Filtrar por unidad
           <PlacasSelector currentValue={filtro.campo === "unidad" ? filtro.valor : ""} onSelect={filtrar("unidad")} />
         </div>
@@ -199,11 +208,6 @@ function Registros({ pagina }) {
           <RemolqueSelector currentValue={filtro.campo === "remolque" ? filtro.valor : ""} onSelect={filtrar("remolque")} mostrarEco />
         </div>
         {filtro.valor && <button className="fc-accion" onClick={() => filtrar("")("")}>Quitar filtro</button>}
-        <div className="toolbar-acciones">
-          <button className="np-btn-calendario" onClick={() => abrir()}>
-            <Plus size={18} aria-hidden="true" /> Registrar
-          </button>
-        </div>
       </div>
 
       <div className="table-responsive">

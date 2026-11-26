@@ -29,3 +29,6 @@
 .gm-metodo label:has(input:checked) { border-color: var(--primary-blue, #2563eb); background: #eef4ff; }
 .gm-metodo input { accent-color: var(--primary-blue, #2563eb); }
 .gm-acciones { display: flex; gap: 6px; white-space: nowrap; }
+/* Filtros por unidad/remolque: fila propia, alineada a la izquierda de la tabla. */
+.gm-filtros { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-start; gap: 12px 16px; margin-top: 16px; }
+.nomina-container .gm-filtros + .table-responsive { margin-top: 12px; }
