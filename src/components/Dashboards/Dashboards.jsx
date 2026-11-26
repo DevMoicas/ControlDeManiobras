@@ -485,6 +485,8 @@ export function Gastos() {
           anterior={previo ? sumar(previo.meses, "costo") : undefined} />
       </Resumen>
       <p className="db-nota">Gastos de cada maniobra más la urea de sus reportes de viaje, por mes de entrega de mercancía.</p>
+      {/* Gastos TAG (usuario, 2026-11-26): entran al costo pero no a ningún servicio. */}
+      {Number(d?.casetas_sin_viaje) > 0 && <Aviso>Incluye {dinero(d.casetas_sin_viaje)} en casetas TAG sin viaje ligado, por el mes en que se cruzaron: no tienen servicio, así que no aparecen en «Costo por servicio».</Aviso>}
       <figure className="db-figura">
           <figcaption>Tendencia del costo de ventas</figcaption>
           <ResponsiveContainer width="100%" height={260}>
@@ -994,6 +996,7 @@ export function CostosPorUnidad() {
             onClick={() => { estado.poner("servicio", v); estado.poner("clase", v === "carga_suelta" ? "tracto" : ""); }}>{t}</button>
         ))}
       </div>
+      {Number(d?.casetas_sin_viaje) > 0 && <Aviso>{dinero(d.casetas_sin_viaje)} en casetas TAG sin viaje ligado en el periodo quedan fuera de esta comparación: no tienen servicio.</Aviso>}
       {/* Carga suelta: tractos y unidades que no son tracto (1 ton, rabón,
           thorton…) no se comparan entre sí (usuario, 2026-11-25). El tipo sale
           del catálogo: "trailer" es tracto. */}
