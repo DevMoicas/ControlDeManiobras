@@ -57,7 +57,9 @@ const COLUMNAS = [
   { key: "casetas_regreso", label: "Casetas Regreso" },
   { key: "gastos_adicionales", label: "G. Adicionales" },
   { key: "entregado", label: "Entregado" },
-  { key: "gasto_tag", label: "Tag" },
+  // Solo lo escribe Gastos TAG con las casetas ligadas al viaje
+  // (casetas_tag.volcar_al_gasto): read_only en el GastoSerializer desde el 2026-11-26.
+  { key: "gasto_tag", label: "Tag", readOnly: true },
   // Solo lo escribe el reporte de viaje (volcar_diesel_al_gasto): read_only en
   // el GastoSerializer desde el 2026-09-29, para no capturarlo dos veces.
   { key: "gasto_diesel", label: "Diesel", readOnly: true },
