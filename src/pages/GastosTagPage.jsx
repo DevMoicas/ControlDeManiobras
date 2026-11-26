@@ -40,7 +40,7 @@ export default function GastosTagPage() {
   const [resumen, setResumen] = useState("");
   const archivoRef = useRef(null);
 
-  // Lo más reciente primero (orden del backend). 60 por página: "Ver más" pide
+  // Lo más reciente primero (orden del backend). 60 por página: el scroll pide
   // la siguiente y la añade al final.
   const cargar = useCallback(async (n = 1) => {
     setCargando(true);
@@ -61,6 +61,17 @@ export default function GastosTagPage() {
   }, [unidad, ligada, alerta]);
 
   useEffect(() => { cargar(1); }, [cargar]);
+
+  // Scroll infinito: al acercarse el final de la tabla pide la siguiente página.
+  const finRef = useRef(null);
+  useEffect(() => {
+    const fin = finRef.current;
+    if (!fin || !hayMas || cargando) return;
+    const obs = new IntersectionObserver(([e]) => { if (e.isIntersecting) cargar(pagina + 1); },
+      { rootMargin: "600px 0px" });
+    obs.observe(fin);
+    return () => obs.disconnect();
+  }, [hayMas, cargando, pagina, cargar]);
 
   // Uno por petición y en serie: cada archivo conserva el límite de 2 MB del
   // backend y el ligado de uno no compite con el del siguiente.
@@ -194,10 +205,8 @@ export default function GastosTagPage() {
         </table>
       </div>
       {hayMas && (
-        <div className="gt-mas">
-          <button type="button" className="fc-accion" onClick={() => cargar(pagina + 1)} disabled={cargando}>
-            {cargando ? "Cargando…" : "Ver más"}
-          </button>
+        <div ref={finRef} className="gt-mas gm-nota" role="status">
+          {cargando ? "Cargando más casetas…" : `${filas.length} de ${total}`}
         </div>
       )}
     </div>
