@@ -84,6 +84,16 @@ class MantenimientoTests(Base):
         self.assertEqual(self.cliente.delete(f'{MANT}{id_}/').status_code, 403)
         self.assertEqual(self.admin.delete(f'{MANT}{id_}/').status_code, 204)
 
+    def test_filtra_por_unidad(self):
+        # Filtro de las paginas (usuario, 2026-11-26): solo los de esa unidad.
+        self.cliente.post(MANT, self.datos(), format='json')
+        self.cliente.post(MANT, self.datos(unidad=None, remolque='REM123'), format='json')
+        for url in (MANT, GASTO):
+            r = self.cliente.get(f'{url}?unidad=ABC1234')
+            self.assertEqual(r.status_code, 200)
+        filas = self.cliente.get(f'{MANT}?unidad=ABC1234').data['results']
+        self.assertEqual([f['unidad'] for f in filas], ['ABC1234'])
+
 
 class GastoMantenimientoTests(Base):
     def datos(self, **cambios):
