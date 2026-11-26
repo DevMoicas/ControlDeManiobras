@@ -1,4 +1,4 @@
-import { useState, useEffect, createContext, useContext } from "react";
+import { useState, useEffect, createContext, useContext, Children, cloneElement, isValidElement } from "react";
 import { TrendingUp, TrendingDown, TriangleAlert, CircleCheck, CircleX, Printer } from "lucide-react";
 import {
   ResponsiveContainer, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -306,7 +306,9 @@ function Grafica({ titulo, leyenda, alto = 240, vacia = false, clave, claveIzqui
   const papel = useContext(Imprimiendo);
   const grafica = vacia
     ? <p className="db-grafica-vacia" style={{ minHeight: alto }}>Sin datos en el periodo.</p>
-    : <ResponsiveContainer width={papel ? PAPEL.ancho : "100%"} height={papel ? PAPEL.alto : alto}>{children}</ResponsiveContainer>;
+    : <ResponsiveContainer width={papel ? PAPEL.ancho : "100%"} height={papel ? PAPEL.alto : alto}>
+        {papel ? sinAnimacion(children) : children}
+      </ResponsiveContainer>;
   return (
     <figure className="db-figura">
       <div className="db-seccion-cabeza">
@@ -330,9 +332,14 @@ const estiloTooltip = {
 // 2026-11-26). Recharts mide en px de pantalla, así que antes de imprimir las
 // gráficas se vuelven a pintar al tamaño de la hoja (PAPEL: cabe en carta y A4
 // con 12 mm de margen) y se espera a que acabe su animación de 400 ms.
+// Al cambiar de tamaño Recharts vuelve a animar las series, y la hoja salía con
+// las gráficas a medio dibujar: en papel van sin animación (sinAnimacion).
+// La hoja es horizontal (@page en Dashboards.css): PAPEL cabe en carta y A4.
 // ponytail: Ctrl+P directo no pasa por aquí y sale con el tamaño de pantalla.
 const Imprimiendo = createContext(false);
-const PAPEL = { ancho: 700, alto: 480 };
+const PAPEL = { ancho: 940, alto: 420 };
+const sinAnimacion = (grafica) => cloneElement(grafica, {}, Children.map(grafica.props.children,
+  (c) => (isValidElement(c) && "animationDuration" in c.props ? cloneElement(c, { isAnimationActive: false }) : c)));
 function Panel({ titulo, filtros, children, cargando, error, imprimir = false }) {
   const [imprimiendo, setImprimiendo] = useState(false);
   useEffect(() => {
