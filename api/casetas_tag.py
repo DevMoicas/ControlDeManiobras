@@ -1,0 +1,349 @@
+"""Gastos TAG (usuario, 2026-11-26): leer el CSV del proveedor del TAG, guardar
+las casetas nuevas y ligarlas al viaje (maniobra + folio) que les toca.
+
+Reglas del usuario para saber donde empieza y termina un viaje. Las unidades se
+resguardan en Manzanillo o en Lazaro Cardenas: todo viaje sale de uno de los dos
+puertos, y el puerto de la maniobra es el que aparezca en su origen o destino.
+
+  Puerto      Servicio                  Caseta          Salida / llegada
+  Manzanillo  full                      ARMERIA         MANZANILLO-ARMERIA / ARMERIA-MANZANILLO
+  Manzanillo  sencillo, carga suelta    SAN MARCOS II   el carril no dice nada: 1er cruce / siguiente
+  Lazaro      todos                     FELICIANO       CARDENAS-FELICIANO / FELICIANO-CARDENAS
+
+· Inicio: el primer cruce de salida de la unidad entre el dia de RUTA INICIO (o
+  la fecha PIS si no hay) y los dos dias siguientes; nunca antes de ese dia.
+· Fin: sencillo y full son redondos (el contenedor vuelve al puerto): la llegada
+  al MISMO puerto. Carga suelta puede acabar en el otro: la primera llegada a
+  cualquiera de los dos (FELICIANO-CARDENAS o SAN MARCOS II).
+· Si aun no hay fin (sigue en ruta) se liga lo que haya hasta la salida del
+  siguiente viaje de la unidad; la siguiente carga completa el resto.
+· Todo lo que va del inicio al fin, ambos incluidos, es de ese viaje, con el
+  folio de la unidad que lo hizo (folio o folio_2 en un Full repartido).
+· Sin tipo de servicio, sin puerto o sin fecha: la maniobra no se liga. Sus
+  casetas quedan sin ligar y cuentan igual en los dashboards.
+"""
+import csv
+import io
+import re
+import unicodedata
+from datetime import datetime, time, timedelta, timezone as dt_timezone
+from decimal import Decimal, InvalidOperation
+from zoneinfo import ZoneInfo
+
+from django.db import transaction
+from django.db.models import Q, Sum
+
+from rest_framework import mixins, serializers, status, viewsets
+from rest_framework.decorators import action
+from rest_framework.parsers import FormParser, MultiPartParser
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
+from rest_framework_simplejwt.authentication import JWTAuthentication
+
+from .db_context import get_db_alias
+from .models import CasetaTag, Gasto, Maniobra, Tracto
+
+ZONA = ZoneInfo('America/Mexico_City')  # la hora del CSV es la de operacion
+DIAS_INICIO = 2
+TAM_MAXIMO = 2 * 1024 * 1024
+COLUMNAS = {'tag': 'TAG', 'unidad': 'NO.ECONOMICO', 'fecha': 'FECHA', 'hora': 'HORA',
+            'caseta': 'CASETA', 'carril': 'CARRIL', 'importe': 'IMPORTE', 'consecar': 'CONSECAR'}
+
+MANZANILLO, LAZARO = 'manzanillo', 'lazaro'
+
+
+def _norm(texto):
+    """Mayusculas sin acentos ni espacios de sobra: 'Lázaro C ' -> 'LAZARO C'."""
+    sin_acentos = unicodedata.normalize('NFKD', texto or '').encode('ascii', 'ignore').decode()
+    return ' '.join(sin_acentos.upper().split())
+
+
+# ── Lectura del CSV ──────────────────────────────────────────────────────────
+def _importe(texto):
+    """'-$1,511.00' -> Decimal('1511.00'). El cargo viene en negativo."""
+    try:
+        return abs(Decimal(re.sub(r'[^\d.\-]', '', texto or '')))
+    except InvalidOperation:
+        raise ValueError(f'importe no valido: {texto!r}')
+
+
+def _fecha_hora(fecha, hora):
+    """'22/11/2026', '15:41' o '15:41:08' -> datetime con la zona de operacion."""
+    d = datetime.strptime(fecha.strip(), '%d/%m/%Y').date()
+    partes = [int(p) for p in hora.strip().split(':')]
+    if len(partes) not in (2, 3):
+        raise ValueError(f'hora no valida: {hora!r}')
+    return datetime.combine(d, time(*partes), tzinfo=ZONA)
+
+
+def leer(contenido):
+    """bytes del CSV -> (filas, errores). Cada fila es un dict listo para
+    CasetaTag; `errores` son los renglones que no se pudieron leer."""
+    texto = contenido.decode('utf-8-sig')
+    lector = csv.reader(io.StringIO(texto))
+    cabecera = [_norm(c) for c in next(lector, [])]
+    faltan = [c for c in COLUMNAS.values() if c not in cabecera]
+    if faltan:
+        raise ValueError(f'Al CSV le faltan columnas: {", ".join(faltan)}.')
+    idx = {k: cabecera.index(v) for k, v in COLUMNAS.items()}
+    filas, errores = [], []
+    for n, renglon in enumerate(lector, start=2):
+        if not any(c.strip() for c in renglon):
+            continue
+        try:
+            v = {k: (renglon[i] if i < len(renglon) else '').strip() for k, i in idx.items()}
+            filas.append({
+                'tag': v['tag'][:40], 'unidad': _norm(v['unidad']).replace(' ', ''),
+                'fecha_hora': _fecha_hora(v['fecha'], v['hora']), 'caseta': v['caseta'][:100],
+                'carril': v['carril'][:100], 'importe': _importe(v['importe']),
+                'consecar': v['consecar'][:30],
+            })
+        except (ValueError, TypeError) as e:
+            errores.append(f'Renglon {n}: {e}')
+    return filas, errores
+
+
+def _clave(f):
+    """Lo que identifica un cobro cuando Consecar viene en 0 (usuario, 2026-11-26)."""
+    return (f['unidad'], f['fecha_hora'], _norm(f['caseta']), f['importe'])
+
+
+def _sin_consecar(c):
+    return c in ('', '0')
+
+
+def cargar(contenido):
+    """Guarda las casetas nuevas de unidades propias y liga sus unidades.
+    Devuelve el resumen para la pantalla."""
+    filas, errores = leer(contenido)
+    propias = {_norm(p).replace(' ', '') for p in Tracto.objects.values_list('placas', flat=True)}
+    ajenas = sorted({f['unidad'] for f in filas if f['unidad'] not in propias})
+    filas = [f for f in filas if f['unidad'] in propias]
+
+    with transaction.atomic(using=get_db_alias()):
+        con = {f['consecar'] for f in filas if not _sin_consecar(f['consecar'])}
+        vistos = set(CasetaTag.objects.filter(consecar__in=con).values_list('consecar', flat=True))
+        sin = [f for f in filas if _sin_consecar(f['consecar'])]
+        claves = set()
+        if sin:
+            existentes = CasetaTag.objects.filter(
+                Q(consecar='') | Q(consecar='0'), unidad__in={f['unidad'] for f in sin},
+                fecha_hora__in={f['fecha_hora'] for f in sin})
+            claves = {(c.unidad, c.fecha_hora, _norm(c.caseta), c.importe) for c in existentes}
+        nuevas = []
+        for f in filas:
+            llave = _clave(f) if _sin_consecar(f['consecar']) else f['consecar']
+            ya = claves if _sin_consecar(f['consecar']) else vistos
+            if llave in ya:
+                continue
+            ya.add(llave)  # tambien descarta el repetido dentro del mismo archivo
+            nuevas.append(CasetaTag(**f))
+        CasetaTag.objects.bulk_create(nuevas)
+        ligar({f['unidad'] for f in filas})
+    return {'nuevas': len(nuevas), 'repetidas': len(filas) - len(nuevas),
+            'ajenas': ajenas, 'errores': errores}
+
+
+# ── Ligado a maniobras ───────────────────────────────────────────────────────
+def puerto_de(maniobra):
+    for lugar in (maniobra.origen, maniobra.destino):
+        n = _norm(lugar)
+        if 'MANZANILLO' in n:
+            return MANZANILLO
+        if n.startswith('LAZARO') or 'CARDENAS' in n:
+            return LAZARO
+    return None
+
+
+def _sentido(carril):
+    """Primera plaza del carril, con '-' o '+': 'CARDENAS-FELICIANO' -> 'CARDENAS'."""
+    return _norm(re.split(r'[-+]', carril or '')[0])
+
+
+def es_marca(c, puerto, servicio, que):
+    """¿La caseta `c` es la salida (que='salida') o la llegada ('llegada') que
+    marca un viaje de ese puerto y servicio? San Marcos II no tiene sentido: vale
+    para las dos y el orden de los cruces decide."""
+    nombre = _norm(c.caseta)
+    if puerto == LAZARO:
+        return 'FELICIANO' in nombre and _sentido(c.carril).startswith(
+            'CARDENAS' if que == 'salida' else 'FELICIANO')
+    if servicio == 'full':
+        return 'ARMERIA' in nombre and _sentido(c.carril).startswith(
+            'MANZANILLO' if que == 'salida' else 'ARMERIA')
+    return nombre == 'SAN MARCOS II'
+
+
+def es_fin(c, puerto, servicio):
+    """Redondos (sencillo, full): la llegada al mismo puerto. Carga suelta: la
+    llegada a cualquiera de los dos."""
+    if servicio == 'carga_suelta':
+        return es_marca(c, LAZARO, servicio, 'llegada') or es_marca(c, MANZANILLO, servicio, 'llegada')
+    return es_marca(c, puerto, servicio, 'llegada')
+
+
+def _dia_de(maniobra):
+    """Dia de referencia del inicio: RUTA INICIO (en hora de operacion) o la
+    fecha PIS. `ruta_inicio` es timestamp sin zona guardado en UTC (ver
+    views._fecha_de_ruta_inicio)."""
+    if maniobra.ruta_inicio:
+        instante = maniobra.ruta_inicio
+        if instante.tzinfo is None:
+            instante = instante.replace(tzinfo=dt_timezone.utc)
+        return instante.astimezone(ZONA).date()
+    return maniobra.fecha_pis
+
+
+def _viajes(unidad):
+    """(maniobra, folio, puerto, servicio, desde, hasta) de cada viaje ligable de
+    la unidad, del mas antiguo al mas reciente."""
+    viajes = []
+    for m in Maniobra.objects.filter(Q(unidad__iexact=unidad) | Q(unidad_2__iexact=unidad),
+                                     tipo_servicio__in=('full', 'sencillo', 'carga_suelta')):
+        puerto, dia = puerto_de(m), _dia_de(m)
+        if not puerto or not dia:
+            continue
+        desde = datetime.combine(dia, time.min, tzinfo=ZONA)
+        folio = m.folio if _norm(m.unidad).replace(' ', '') == unidad else m.folio_2
+        viajes.append((m, folio or '', puerto, m.tipo_servicio, desde,
+                       desde + timedelta(days=DIAS_INICIO + 1)))
+    return sorted(viajes, key=lambda v: (v[4], v[0].pk))
+
+
+def asignar(casetas, viajes):
+    """{indice de caseta: (maniobra, folio)}. `casetas` en orden de fecha y
+    `viajes` del mas antiguo al mas reciente.
+
+    En orden: cada viaje empieza DESPUES de donde acabo el anterior. Asi un cruce
+    de San Marcos II (que no dice sentido) no puede cerrar un viaje y abrir el
+    siguiente a la vez: si la unidad entra al puerto, para el siguiente viaje
+    tiene que volver a cruzar al salir. Si un viaje aun no tiene llegada antes de
+    la salida del siguiente, sigue en ruta: se corta justo antes de esa salida.
+    """
+    def salida(v, despues_de):
+        _, _, puerto, servicio, desde, hasta = v
+        return next((i for i in range(despues_de + 1, len(casetas)) if desde <= casetas[i].fecha_hora < hasta
+                     and es_marca(casetas[i], puerto, servicio, 'salida')), None)
+
+    asignadas, cursor = {}, -1
+    for k, v in enumerate(viajes):
+        m, folio, puerto, servicio, _, _ = v
+        inicio = salida(v, cursor)
+        if inicio is None:
+            continue
+        fin = next((j for j in range(inicio + 1, len(casetas)) if es_fin(casetas[j], puerto, servicio)), None)
+        # La salida del siguiente viaje que la tenga despues de esta.
+        siguiente = next((s for s in (salida(w, inicio) for w in viajes[k + 1:]) if s is not None), None)
+        if fin is None or (siguiente is not None and fin > siguiente):
+            fin = (siguiente - 1) if siguiente is not None else len(casetas) - 1  # sigue en ruta
+        for j in range(inicio, fin + 1):
+            asignadas[j] = (m, folio)
+        cursor = fin
+    return asignadas
+
+
+def ligar(unidades=None):
+    """Vuelve a ligar las casetas de esas unidades (todas si None) y actualiza
+    gasto_tag de cada maniobra que gano o perdio casetas. Devuelve cuantas
+    casetas cambiaron de viaje.
+
+    Todo en una transaccion del alias del hilo (como facturacion.py): un
+    atomic() sin `using` abre la de 'default' mientras el router escribe por
+    'standard', y no protegeria nada."""
+    with transaction.atomic(using=get_db_alias()):
+        if unidades is None:
+            unidades = set(CasetaTag.objects.values_list('unidad', flat=True).distinct())
+        tocadas, cambios = set(), []
+        for unidad in unidades:
+            casetas = list(CasetaTag.objects.filter(unidad=unidad).order_by('fecha_hora', 'id'))
+            asignadas = asignar(casetas, _viajes(unidad))
+            for i, c in enumerate(casetas):
+                m, folio = asignadas.get(i, (None, ''))
+                nuevo = m.pk if m else None
+                if (c.maniobra_id, c.folio) != (nuevo, folio):
+                    tocadas.update(x for x in (c.maniobra_id, nuevo) if x)
+                    c.maniobra_id, c.folio = nuevo, folio
+                    cambios.append(c)
+        CasetaTag.objects.bulk_update(cambios, ['maniobra', 'folio'])
+        volcar_al_gasto(tocadas)
+    return len(cambios)
+
+
+def volcar_al_gasto(maniobra_ids):
+    """Gasto.gasto_tag = suma de las casetas ligadas a la maniobra. Es la unica
+    via que lo escribe (GastoSerializer lo tiene de solo lectura, usuario
+    2026-11-26). Mismo criterio que volcar_diesel_al_gasto: si la maniobra no
+    tiene gasto no se crea; sus casetas cuentan en los dashboards como sin gasto."""
+    totales = dict(CasetaTag.objects.filter(maniobra_id__in=maniobra_ids)
+                   .values_list('maniobra_id').annotate(t=Sum('importe')))
+    for gasto in Gasto.objects.filter(maniobra_id__in=maniobra_ids):
+        total = totales.get(gasto.maniobra_id)
+        if gasto.gasto_tag != total:
+            gasto.gasto_tag = total
+            gasto.save()  # save() y no update(): recalcula gastos_totales
+
+
+def sin_gasto():
+    """Casetas que NO estan en ningun gasto_tag: sin ligar o de una maniobra sin
+    gasto. Son las que los dashboards suman aparte para no perder ninguna."""
+    con_gasto = Gasto.objects.values('maniobra_id')
+    return CasetaTag.objects.filter(Q(maniobra__isnull=True) | ~Q(maniobra_id__in=con_gasto))
+
+
+# ── API ──────────────────────────────────────────────────────────────────────
+
+
+class CasetaTagSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = CasetaTag
+        fields = ('id', 'tag', 'unidad', 'fecha_hora', 'caseta', 'carril', 'importe',
+                  'consecar', 'maniobra', 'folio')
+        read_only_fields = fields
+
+
+class CasetaTagViewSet(mixins.ListModelMixin, mixins.DestroyModelMixin, viewsets.GenericViewSet):
+    """Gastos TAG: consultar y cargar, todos; borrar, solo admin (usuario,
+    2026-11-26, mismo criterio que Mantenimiento). Las casetas solo entran por
+    el CSV: no hay alta ni edicion a mano."""
+    serializer_class       = CasetaTagSerializer
+    authentication_classes = [JWTAuthentication]
+    permission_classes     = [IsAuthenticated]
+    throttle_classes       = [UserRateThrottle, AnonRateThrottle]
+
+    def get_queryset(self):
+        qs = CasetaTag.objects.all()  # ordering del modelo: lo mas reciente primero
+        p = self.request.query_params
+        if p.get('unidad'):
+            qs = qs.filter(unidad=p['unidad'])
+        if p.get('ligada') in ('si', 'no'):
+            qs = qs.filter(maniobra__isnull=p['ligada'] == 'no')
+        return qs
+
+    def destroy(self, request, *args, **kwargs):
+        if not request.user.is_staff:
+            return Response({'detail': 'No tienes permisos para eliminar registros.'},
+                            status=status.HTTP_403_FORBIDDEN)
+        caseta = self.get_object()
+        with transaction.atomic(using=get_db_alias()):
+            caseta.delete()
+            if caseta.maniobra_id:
+                volcar_al_gasto({caseta.maniobra_id})
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=False, methods=['post'], parser_classes=[MultiPartParser, FormParser])
+    def cargar(self, request):
+        archivo = request.FILES.get('archivo')
+        if not archivo:
+            return Response({'detail': 'Falta el CSV.'}, status=status.HTTP_400_BAD_REQUEST)
+        if archivo.size > TAM_MAXIMO:
+            return Response({'detail': 'El CSV pasa de 2 MB.'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            return Response(cargar(archivo.read()))
+        except (ValueError, UnicodeDecodeError) as e:
+            mensaje = 'El archivo no es un CSV en UTF-8.' if isinstance(e, UnicodeDecodeError) else str(e)
+            return Response({'detail': mensaje}, status=status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=False, methods=['post'])
+    def religar(self, request):
+        return Response({'cambios': ligar()})

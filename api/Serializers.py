@@ -623,7 +623,9 @@ class GastoSerializer(serializers.ModelSerializer):
         # la única fuente de verdad. Se sigue devolviendo en la respuesta (solo lectura).
         # gasto_diesel lo escribe SOLO el reporte de viaje (volcar_diesel_al_gasto,
         # usuario 2026-09-29): un PUT/PATCH que lo traiga lo ignora.
-        read_only_fields = ('gastos_totales', 'gasto_diesel')
+        # gasto_tag, igual: lo escribe SOLO Gastos TAG con las casetas ligadas al
+        # viaje (casetas_tag.volcar_al_gasto, usuario 2026-11-26).
+        read_only_fields = ('gastos_totales', 'gasto_diesel', 'gasto_tag')
         extra_kwargs = {
             'maniobra': {'required': False}  # para que PUT no lo exija
         }

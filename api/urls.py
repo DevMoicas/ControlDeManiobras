@@ -3,6 +3,7 @@ from rest_framework.routers import DefaultRouter
 from rest_framework_simplejwt.views import TokenRefreshView, TokenBlacklistView
 
 
+from .casetas_tag import CasetaTagViewSet
 from .dashboards import DashboardViewSet
 from .facturacion import AbonoViewSet, FacturaExcelViewSet, FacturaViewSet, PagoViewSet
 from .finanzas import (CapturaMensualViewSet, CuentaPorPagarViewSet, FinanzasCambiosView,
@@ -52,6 +53,7 @@ router.register(r'tractos',   TractoViewSet,   basename='tractos')
 router.register(r'remolques', RemolqueViewSet, basename='remolques')
 router.register(r'gastos-mantenimiento', GastoMantenimientoViewSet, basename='gastos-mantenimiento')
 router.register(r'mantenimientos', MantenimientoViewSet, basename='mantenimientos')
+router.register(r'gastos-tag', CasetaTagViewSet, basename='gastos-tag')
 router.register(r'choferes',  ChoferViewSet,   basename='choferes')
 router.register(r'maniobras', ManiobraViewSet, basename='maniobras')
 router.register(r'gastos', GastoViewSet, basename='gastos')

@@ -2183,3 +2183,44 @@ class GastoMantenimiento(models.Model):
 
     def __str__(self):
         return f"{self.unidad or self.remolque} · {self.monto}"
+
+
+class CasetaTag(models.Model):
+    """Una caseta pagada con TAG, tal cual viene en el CSV del proveedor
+    (Viajes > Gastos > Gastos TAG, usuario 2026-11-26). La pagina es solo el
+    registro: lo que cuesta cada viaje lo vuelca casetas_tag.ligar() en
+    Gasto.gasto_tag de su maniobra.
+
+    `unidad` son las PLACAS (el No. Economico del CSV), como Maniobra.unidad.
+    `maniobra`/`folio`: el viaje al que se ligo la caseta, o vacios si no cae en
+    ninguno; las sin ligar tambien cuentan en los dashboards.
+    """
+    tag        = models.CharField(max_length=40, blank=True, default='')
+    unidad     = models.CharField(max_length=100, db_index=True)
+    fecha_hora = models.DateTimeField(db_index=True)
+    caseta     = models.CharField(max_length=100)
+    carril     = models.CharField(max_length=100, blank=True, default='')
+    # En positivo (el CSV lo trae como cargo: -$511.00).
+    importe    = models.DecimalField(max_digits=10, decimal_places=2,
+                                     validators=[MinValueValidator(0)])
+    # Numero unico de cada cobro. A veces viene en '0': entonces el repetido se
+    # reconoce por todo lo demas (casetas_tag.cargar).
+    consecar   = models.CharField(max_length=30, blank=True, default='')
+    # db_constraint=False: `maniobras` es managed=False y no existe en la base de
+    # test (mismo caso que TorreFolio.tracto).
+    maniobra   = models.ForeignKey(Maniobra, null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name='casetas_tag', db_constraint=False)
+    folio      = models.CharField(max_length=100, blank=True, default='')
+    creado_en  = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        managed  = True
+        ordering = ['-fecha_hora', '-id']
+        constraints = [
+            # El UNIQUE lo pone la base: dos cargas simultaneas no cuelan el mismo cobro.
+            models.UniqueConstraint(fields=['consecar'], condition=~models.Q(consecar__in=['', '0']),
+                                    name='casetatag_consecar_unico'),
+        ]
+
+    def __str__(self):
+        return f"{self.unidad} · {self.caseta} · {self.fecha_hora}"
