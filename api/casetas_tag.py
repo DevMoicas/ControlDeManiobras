@@ -109,6 +109,10 @@ def leer(contenido):
     return filas, errores
 
 
+def _numeros(tag):
+    return re.sub(r'\D', '', tag or '')
+
+
 def _clave(f):
     """Lo que identifica un cobro cuando Consecar viene en 0 (usuario, 2026-11-26)."""
     return (f['unidad'], f['fecha_hora'], _norm(f['caseta']), f['importe'])
@@ -122,6 +126,20 @@ def cargar(contenido):
     """Guarda las casetas nuevas de unidades propias y liga sus unidades.
     Devuelve el resumen para la pantalla."""
     filas, errores = leer(contenido)
+    # La unidad sale del TAG PASE del tracto (usuario, 2026-11-26): solo cuentan
+    # sus numeros ('IMDM28594296..' = '28594296'). TAG sin registrar o repetido
+    # en dos tractos: respaldo por las placas de No.Economico.
+    por_tag, repetidos = {}, set()
+    for tag, placas in Tracto.objects.exclude(tag__isnull=True).values_list('tag', 'placas'):
+        n = _numeros(tag)
+        if n:
+            if n in por_tag:
+                repetidos.add(n)
+            por_tag[n] = _norm(placas).replace(' ', '')
+    for f in filas:
+        n = _numeros(f['tag'])
+        if n in por_tag and n not in repetidos:
+            f['unidad'] = por_tag[n]
     propias = {_norm(p).replace(' ', '') for p in Tracto.objects.values_list('placas', flat=True)}
     ajenas = sorted({f['unidad'] for f in filas if f['unidad'] not in propias})
     filas = [f for f in filas if f['unidad'] in propias]

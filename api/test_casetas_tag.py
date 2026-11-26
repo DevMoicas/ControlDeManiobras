@@ -104,6 +104,16 @@ class LecturaYCargaTests(Base):
         self.assertEqual(self.subir(archivo)['nuevas'], 0)
         self.assertEqual(CasetaTag.objects.count(), 2)
 
+    def test_la_unidad_sale_de_los_numeros_del_tag_pase_y_si_no_de_las_placas(self):
+        # El TAG del CSV (csv() pone 'IMDM1..') es el del tracto 88BK5H aunque
+        # No.Economico diga otra cosa; un TAG sin registrar usa las placas.
+        Tracto.objects.filter(placas='88BK5H').update(tag='IMDM 1')
+        self.subir(csv(('52BG9A', '22/11/2026', '15:41:00', 'LA PIEDAD', 'LA PIEDAD 3', '23.00', '111')))
+        self.assertEqual(CasetaTag.objects.get().unidad, '88BK5H')
+        Tracto.objects.filter(placas='88BK5H').update(tag='IMDM2')
+        self.subir(csv(('52BG9A', '23/11/2026', '15:41:00', 'LA PIEDAD', 'LA PIEDAD 3', '23.00', '112')))
+        self.assertEqual(CasetaTag.objects.get(consecar='112').unidad, '52BG9A')
+
 
 class LigadoTests(Base):
     def test_lazaro_se_queda_todo_hasta_la_siguiente_salida_y_vuelca_al_gasto(self):
