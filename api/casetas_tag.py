@@ -16,7 +16,9 @@ carretera de Manzanillo.
 · Pausa: PAUSA horas o mas sin cruzar (cargando o descargando).
 · Inicio: el primer cruce de salida de la unidad entre el dia de RUTA INICIO (o
   la fecha PIS si no hay) y los DIAS_INICIO dias siguientes; nunca antes. Si no
-  hay ninguno (no se cobro), la primera caseta tras una pausa en esa ventana.
+  hay ninguno (no se cobro), la primera caseta tras una pausa en esa ventana,
+  salvo que la unidad siga en ruta: salio de un puerto en los DIAS_INICIO dias
+  anteriores y no ha llegado a ninguno (es el regreso de un viaje sin maniobra).
 · El viaje se queda con todo lo que cruza hasta la salida del siguiente viaje de
   la unidad, regreso vacio incluido: carga suelta acaba en cualquier puerto y el
   carril de llegada no siempre se cobra. Si sigue en ruta, la siguiente carga
@@ -196,6 +198,29 @@ def _tras_pausa(casetas, i):
     return i == 0 or casetas[i].fecha_hora - casetas[i - 1].fecha_hora >= PAUSA
 
 
+def es_llegada(casetas, i):
+    """¿En el cruce `i` la unidad llega a un puerto? Las de Manzanillo sin
+    sentido cuentan si detras viene una pausa (se quedo en el puerto)."""
+    c = casetas[i]
+    nombre, carril = _norm(c.caseta), _norm(c.carril).replace('+', '-')
+    if 'FELICIANO' in nombre:
+        return carril.startswith('FELICIANO-CARDENAS')
+    if 'ARMERIA' in nombre:
+        return _sentido(c.carril).startswith('ARMERIA')
+    return nombre in MARCAS_MANZANILLO and (i + 1 == len(casetas) or _tras_pausa(casetas, i + 1))
+
+
+def en_ruta(casetas, i):
+    """Salio de un puerto en los DIAS_INICIO dias antes de `i` y no ha llegado."""
+    limite = casetas[i].fecha_hora - timedelta(days=DIAS_INICIO)
+    for j in range(i - 1, -1, -1):
+        if casetas[j].fecha_hora < limite or es_llegada(casetas, j):
+            return False
+        if salida_de(casetas, j):
+            return True
+    return False
+
+
 def salida_de(casetas, i):
     """Puerto del que sale la unidad en el cruce `i`, o None si no es salida."""
     c = casetas[i]
@@ -254,11 +279,12 @@ def asignar(casetas, viajes):
         inicio = next((i for i, p in salidas if p == puerto), None)
         if inicio is None:
             # Respaldo (no se cobro su salida): la primera caseta tras una pausa,
-            # antes de que la unidad salga del otro puerto, que ya es otro viaje.
+            # antes de que la unidad salga del otro puerto, que ya es otro viaje,
+            # y sin quedarse el regreso de otro viaje (en_ruta).
             for i, p in salidas:
                 if p is not None:
                     break
-                if _tras_pausa(casetas, i):
+                if _tras_pausa(casetas, i) and not en_ruta(casetas, i):
                     inicio = i
                     break
         if inicio is not None:

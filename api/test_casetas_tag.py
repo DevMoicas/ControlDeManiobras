@@ -196,6 +196,16 @@ class LigadoTests(Base):
         self.assertEqual(self.ligadas(manz), [])
         self.assertEqual(self.ligadas(lazaro), ['FELICIANO VIAPASS', 'M. CH. FRESNILLO'])
 
+    def test_el_respaldo_no_toma_el_regreso_de_un_viaje_en_ruta(self):
+        # Sale de Lazaro el 18/02 sin maniobra; el de Manzanillo del 19 no cobro
+        # salida y la pausa en Arriaga es a media ruta: no es suya.
+        manz = self.maniobra(origen='MANZANILLO', destino='NUEVO REFUGIO', tipo_servicio='sencillo',
+                             fecha_pis=date(2026, 2, 19))
+        self.subir(csv(('52BG9A', '18/02/2026', '10:54:00', 'FELICIANO VIAPASS', 'CARDENAS-FELICIANO', '511.00', '1'),
+                       ('52BG9A', '19/02/2026', '14:04:00', 'ARRIAGA VIAP', 'ARRIAGA VIAP 2', '100.00', '2'),
+                       ('52BG9A', '20/02/2026', '14:51:00', 'ARRIAGA VIAP', 'ARRIAGA 4B', '100.00', '3')))
+        self.assertEqual(self.ligadas(manz), [])
+
     def test_inicio_nunca_antes_del_dia_ni_despues_de_tres_dias(self):
         m = self.maniobra(origen='MANZANILLO', destino='SILAO', tipo_servicio='full',
                           ruta_inicio=datetime(2026, 11, 5, 18, 0, tzinfo=timezone.utc))  # UTC: 12:00 del 5 en Mexico
