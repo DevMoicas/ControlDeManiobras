@@ -1,26 +1,30 @@
 """Gastos TAG (usuario, 2026-11-26): leer el CSV del proveedor del TAG, guardar
 las casetas nuevas y ligarlas al viaje (maniobra + folio) que les toca.
 
-Reglas del usuario para saber donde empieza y termina un viaje. Las unidades se
-resguardan en Manzanillo o en Lazaro Cardenas: todo viaje sale de uno de los dos
-puertos, y el puerto de la maniobra es el que aparezca en su origen o destino.
+Reglas del usuario para saber donde empieza un viaje (2026-11-26, ajustadas
+con el CSV de todo el ano). Las unidades se resguardan en Manzanillo o en Lazaro
+Cardenas; el puerto de la maniobra es el de su origen o destino, y Colima usa la
+carretera de Manzanillo.
 
-  Puerto      Servicio                  Caseta          Salida / llegada
-  Manzanillo  full                      ARMERIA         MANZANILLO-ARMERIA / ARMERIA-MANZANILLO
-  Manzanillo  sencillo, carga suelta    SAN MARCOS II   el carril no dice nada: 1er cruce / siguiente
-  Lazaro      todos                     FELICIANO       CARDENAS-FELICIANO / FELICIANO-CARDENAS
+  Puerto      Cruce de salida
+  Lazaro      FELICIANO carril CARDENAS-... ; si no se cobro, LAS CANAS carril
+              CARDENAS-... justo tras una pausa
+  Manzanillo  ARMERIA carril MANZANILLO-... ; o SAN MARCOS II, SAYULA o SAYULA
+              REMOTA justo tras una pausa (su carril no dice el sentido: la
+              pausa en el puerto si; de regreso van antes de la pausa)
 
+· Pausa: PAUSA horas o mas sin cruzar (cargando o descargando).
 · Inicio: el primer cruce de salida de la unidad entre el dia de RUTA INICIO (o
-  la fecha PIS si no hay) y los dos dias siguientes; nunca antes de ese dia.
-· Fin: sencillo y full son redondos (el contenedor vuelve al puerto): la llegada
-  al MISMO puerto. Carga suelta puede acabar en el otro: la primera llegada a
-  cualquiera de los dos (FELICIANO-CARDENAS o SAN MARCOS II).
-· Si aun no hay fin (sigue en ruta) se liga lo que haya hasta la salida del
-  siguiente viaje de la unidad; la siguiente carga completa el resto.
-· Todo lo que va del inicio al fin, ambos incluidos, es de ese viaje, con el
-  folio de la unidad que lo hizo (folio o folio_2 en un Full repartido).
-· Sin tipo de servicio, sin puerto o sin fecha: la maniobra no se liga. Sus
-  casetas quedan sin ligar y cuentan igual en los dashboards.
+  la fecha PIS si no hay) y los DIAS_INICIO dias siguientes; nunca antes. Si no
+  hay ninguno (no se cobro), la primera caseta tras una pausa en esa ventana.
+· El viaje se queda con todo lo que cruza hasta la salida del siguiente viaje de
+  la unidad, regreso vacio incluido: carga suelta acaba en cualquier puerto y el
+  carril de llegada no siempre se cobra. Si sigue en ruta, la siguiente carga
+  completa el resto.
+· Folio de la unidad que lo hizo (folio o folio_2 en un Full repartido).
+· No se ligan: sin tipo de servicio, sin puerto o sin fecha, ni los fletes
+  locales (destino a una BODEGA o al mismo puerto: no salen de la ciudad). Sus
+  casetas quedan sin ligar o en el viaje anterior, y cuentan en los dashboards.
 """
 import csv
 import io
@@ -45,7 +49,8 @@ from .db_context import get_db_alias
 from .models import CasetaTag, Gasto, Maniobra, Tracto
 
 ZONA = ZoneInfo('America/Mexico_City')  # la hora del CSV es la de operacion
-DIAS_INICIO = 2
+DIAS_INICIO = 3
+PAUSA = timedelta(hours=8)  # ponytail: 4, 8 y 12 h dieron lo mismo con el CSV del ano
 TAM_MAXIMO = 2 * 1024 * 1024
 COLUMNAS = {'tag': 'TAG', 'unidad': 'NO.ECONOMICO', 'fecha': 'FECHA', 'hora': 'HORA',
             'caseta': 'CASETA', 'carril': 'CARRIL', 'importe': 'IMPORTE', 'consecar': 'CONSECAR'}
@@ -146,14 +151,26 @@ def cargar(contenido):
 
 
 # ── Ligado a maniobras ───────────────────────────────────────────────────────
-def puerto_de(maniobra):
-    for lugar in (maniobra.origen, maniobra.destino):
-        n = _norm(lugar)
-        if 'MANZANILLO' in n:
-            return MANZANILLO
-        if n.startswith('LAZARO') or 'CARDENAS' in n:
-            return LAZARO
+def _puerto(lugar):
+    n = _norm(lugar)
+    if 'MANZANILLO' in n or 'COLIMA' in n:
+        return MANZANILLO
+    if n.startswith('LAZARO') or 'CARDENAS' in n:
+        return LAZARO
     return None
+
+
+def puerto_de(maniobra):
+    return _puerto(maniobra.origen) or _puerto(maniobra.destino)
+
+
+def es_local(maniobra):
+    """Flete local: no sale de la ciudad (a una bodega o al mismo puerto)."""
+    destino = _norm(maniobra.destino)
+    if 'BODEGA' in destino:
+        return True
+    # Colima no es el puerto: Manzanillo -> Colima si sale de la ciudad.
+    return 'COLIMA' not in destino + _norm(maniobra.origen) and _puerto(destino) is not None and _puerto(destino) == _puerto(maniobra.origen)
 
 
 def _sentido(carril):
@@ -161,26 +178,26 @@ def _sentido(carril):
     return _norm(re.split(r'[-+]', carril or '')[0])
 
 
-def es_marca(c, puerto, servicio, que):
-    """¿La caseta `c` es la salida (que='salida') o la llegada ('llegada') que
-    marca un viaje de ese puerto y servicio? San Marcos II no tiene sentido: vale
-    para las dos y el orden de los cruces decide."""
-    nombre = _norm(c.caseta)
-    if puerto == LAZARO:
-        return 'FELICIANO' in nombre and _sentido(c.carril).startswith(
-            'CARDENAS' if que == 'salida' else 'FELICIANO')
-    if servicio == 'full':
-        return 'ARMERIA' in nombre and _sentido(c.carril).startswith(
-            'MANZANILLO' if que == 'salida' else 'ARMERIA')
-    return nombre == 'SAN MARCOS II'
+MARCAS_MANZANILLO = ('SAN MARCOS II', 'SAYULA', 'SAYULA REMOTA')
 
 
-def es_fin(c, puerto, servicio):
-    """Redondos (sencillo, full): la llegada al mismo puerto. Carga suelta: la
-    llegada a cualquiera de los dos."""
-    if servicio == 'carga_suelta':
-        return es_marca(c, LAZARO, servicio, 'llegada') or es_marca(c, MANZANILLO, servicio, 'llegada')
-    return es_marca(c, puerto, servicio, 'llegada')
+def _tras_pausa(casetas, i):
+    return i == 0 or casetas[i].fecha_hora - casetas[i - 1].fecha_hora >= PAUSA
+
+
+def salida_de(casetas, i):
+    """Puerto del que sale la unidad en el cruce `i`, o None si no es salida."""
+    c = casetas[i]
+    nombre, sentido = _norm(c.caseta), _sentido(c.carril)
+    if 'FELICIANO' in nombre and sentido.startswith('CARDENAS'):
+        return LAZARO
+    if 'ARMERIA' in nombre and sentido.startswith('MANZANILLO'):
+        return MANZANILLO
+    if not _tras_pausa(casetas, i):
+        return None
+    if 'LAS CANAS' in nombre and sentido.startswith('CARDENAS'):
+        return LAZARO
+    return MANZANILLO if nombre in MARCAS_MANZANILLO else None
 
 
 def _dia_de(maniobra):
@@ -196,50 +213,51 @@ def _dia_de(maniobra):
 
 
 def _viajes(unidad):
-    """(maniobra, folio, puerto, servicio, desde, hasta) de cada viaje ligable de
-    la unidad, del mas antiguo al mas reciente."""
+    """(maniobra, folio, puerto, desde, hasta) de cada viaje ligable de la
+    unidad, del mas antiguo al mas reciente."""
     viajes = []
     for m in Maniobra.objects.filter(Q(unidad__iexact=unidad) | Q(unidad_2__iexact=unidad),
                                      tipo_servicio__in=('full', 'sencillo', 'carga_suelta')):
         puerto, dia = puerto_de(m), _dia_de(m)
-        if not puerto or not dia:
+        if not puerto or not dia or es_local(m):
             continue
         desde = datetime.combine(dia, time.min, tzinfo=ZONA)
         folio = m.folio if _norm(m.unidad).replace(' ', '') == unidad else m.folio_2
-        viajes.append((m, folio or '', puerto, m.tipo_servicio, desde,
-                       desde + timedelta(days=DIAS_INICIO + 1)))
-    return sorted(viajes, key=lambda v: (v[4], v[0].pk))
+        viajes.append((m, folio or '', puerto, desde, desde + timedelta(days=DIAS_INICIO + 1)))
+    return sorted(viajes, key=lambda v: (v[3], v[0].pk))
 
 
 def asignar(casetas, viajes):
     """{indice de caseta: (maniobra, folio)}. `casetas` en orden de fecha y
-    `viajes` del mas antiguo al mas reciente.
-
-    En orden: cada viaje empieza DESPUES de donde acabo el anterior. Asi un cruce
-    de San Marcos II (que no dice sentido) no puede cerrar un viaje y abrir el
-    siguiente a la vez: si la unidad entra al puerto, para el siguiente viaje
-    tiene que volver a cruzar al salir. Si un viaje aun no tiene llegada antes de
-    la salida del siguiente, sigue en ruta: se corta justo antes de esa salida.
-    """
-    def salida(v, despues_de):
-        _, _, puerto, servicio, desde, hasta = v
-        return next((i for i in range(despues_de + 1, len(casetas)) if desde <= casetas[i].fecha_hora < hasta
-                     and es_marca(casetas[i], puerto, servicio, 'salida')), None)
-
-    asignadas, cursor = {}, -1
-    for k, v in enumerate(viajes):
-        m, folio, puerto, servicio, _, _ = v
-        inicio = salida(v, cursor)
+    `viajes` del mas antiguo al mas reciente. Cada viaje empieza despues de la
+    salida del anterior, y este se queda con todo hasta ahi."""
+    inicios, cursor = [], -1
+    for m, folio, puerto, desde, hasta in viajes:
+        ventana = []
+        for i in range(cursor + 1, len(casetas)):
+            if casetas[i].fecha_hora >= hasta:
+                break
+            if casetas[i].fecha_hora >= desde:
+                ventana.append(i)
+        salidas = [(i, salida_de(casetas, i)) for i in ventana]
+        inicio = next((i for i, p in salidas if p == puerto), None)
         if inicio is None:
-            continue
-        fin = next((j for j in range(inicio + 1, len(casetas)) if es_fin(casetas[j], puerto, servicio)), None)
-        # La salida del siguiente viaje que la tenga despues de esta.
-        siguiente = next((s for s in (salida(w, inicio) for w in viajes[k + 1:]) if s is not None), None)
-        if fin is None or (siguiente is not None and fin > siguiente):
-            fin = (siguiente - 1) if siguiente is not None else len(casetas) - 1  # sigue en ruta
-        for j in range(inicio, fin + 1):
+            # Respaldo (no se cobro su salida): la primera caseta tras una pausa,
+            # antes de que la unidad salga del otro puerto, que ya es otro viaje.
+            for i, p in salidas:
+                if p is not None:
+                    break
+                if _tras_pausa(casetas, i):
+                    inicio = i
+                    break
+        if inicio is not None:
+            inicios.append((inicio, m, folio))
+            cursor = inicio
+    asignadas = {}
+    for k, (inicio, m, folio) in enumerate(inicios):
+        hasta = inicios[k + 1][0] if k + 1 < len(inicios) else len(casetas)
+        for j in range(inicio, hasta):
             asignadas[j] = (m, folio)
-        cursor = fin
     return asignadas
 
 

@@ -5,7 +5,9 @@ Lo que rompe en silencio:
   · Subir dos veces el mismo archivo duplica el gasto (Consecar, o todo lo
     demas cuando Consecar viene en 0).
   · Una caseta de antes del dia de la maniobra abre el viaje equivocado.
-  · Carga suelta puede acabar en el OTRO puerto; sencillo y full, no.
+  · San Marcos y Sayula no dicen sentido: solo son salida tras una pausa.
+  · Un flete local (bodega, mismo puerto) se quedaria el viaje de otro.
+  · El respaldo (no se cobro la salida) no puede robar la salida del otro puerto.
   · Full repartido: cada unidad con SU folio.
   · gasto_tag ya no se captura a mano: un PATCH no lo pisa.
 
@@ -104,8 +106,8 @@ class LecturaYCargaTests(Base):
 
 
 class LigadoTests(Base):
-    def test_lazaro_carga_suelta_acaba_en_san_marcos_y_vuelca_al_gasto(self):
-        # El caso del CSV de ejemplo: sale de Cardenas y regresa por Manzanillo.
+    def test_lazaro_se_queda_todo_hasta_la_siguiente_salida_y_vuelca_al_gasto(self):
+        # Sale de Cardenas y regresa por Manzanillo; sin otro viaje, sigue sumando.
         m = self.maniobra(origen='LAZARO C', destino='CD HIDALGO', tipo_servicio='carga_suelta',
                           fecha_pis=date(2026, 11, 10))
         self.subir(csv(('52BG9A', '09/11/2026', '10:00:00', 'LA PIEDAD', 'LA PIEDAD 3', '23.00', '1'),
@@ -113,13 +115,11 @@ class LigadoTests(Base):
                        ('52BG9A', '11/11/2026', '01:00:03', 'LAS CAÑAS VIAPASS', 'CARDENAS-ITALIA', '342.00', '3'),
                        ('52BG9A', '19/11/2026', '05:16:41', 'SAN MARCOS II', 'SAN MARCOS II 3', '316.00', '4'),
                        ('52BG9A', '20/11/2026', '09:00:00', 'DOVALI', 'DOVALI 4', '40.00', '5')))
-        self.assertEqual(self.ligadas(m), ['FELICIANO VIAPASS', 'LAS CAÑAS VIAPASS', 'SAN MARCOS II'])
-        self.assertEqual(Gasto.objects.get(maniobra=m).gasto_tag, Decimal('1169.00'))
-        self.assertEqual(CasetaTag.objects.filter(maniobra__isnull=True).count(), 2)
+        self.assertEqual(self.ligadas(m), ['DOVALI', 'FELICIANO VIAPASS', 'LAS CAÑAS VIAPASS', 'SAN MARCOS II'])
+        self.assertEqual(Gasto.objects.get(maniobra=m).gasto_tag, Decimal('1209.00'))
+        self.assertEqual(CasetaTag.objects.filter(maniobra__isnull=True).count(), 1)
 
-    def test_un_cruce_de_san_marcos_no_cierra_un_viaje_y_abre_otro(self):
-        # Llega a Manzanillo el 19 (cierra el de Lazaro); el de Manzanillo del 18
-        # necesita OTRO cruce para salir, y aqui no lo hay: queda sin ligar.
+    def test_san_marcos_tras_una_pausa_es_la_salida_del_siguiente(self):
         lazaro = self.maniobra(origen='LAZARO C', destino='CD HIDALGO', tipo_servicio='carga_suelta',
                                fecha_pis=date(2026, 11, 10))
         manz = self.maniobra(origen='MANZANILLO', destino='QUERETARO', tipo_servicio='carga_suelta',
@@ -127,33 +127,71 @@ class LigadoTests(Base):
         self.subir(csv(('52BG9A', '10/11/2026', '23:47:40', 'FELICIANO VIAPASS', 'CARDENAS-FELICIANO', '511.00', '2'),
                        ('52BG9A', '19/11/2026', '05:16:41', 'SAN MARCOS II', 'SAN MARCOS II 3', '316.00', '4'),
                        ('52BG9A', '19/11/2026', '22:16:34', 'LA PIEDAD', 'LA PIEDAD 3', '23.00', '5')))
-        self.assertEqual(self.ligadas(lazaro), ['FELICIANO VIAPASS', 'SAN MARCOS II'])
+        self.assertEqual(self.ligadas(lazaro), ['FELICIANO VIAPASS'])
+        self.assertEqual(self.ligadas(manz), ['LA PIEDAD', 'SAN MARCOS II'])
+
+    def test_sayula_de_regreso_sin_pausa_no_abre_viaje(self):
+        # Sale por Sayula Remota (no cobro San Marcos); regresa Sayula -> San Marcos
+        # sin pausa: no es salida. El siguiente sale tras la pausa en el puerto.
+        m = self.maniobra(origen='MANZANILLO', destino='SILAO', tipo_servicio='carga_suelta',
+                          fecha_pis=date(2026, 11, 4))
+        sig = self.maniobra(origen='MANZANILLO', destino='MORELOS', tipo_servicio='carga_suelta',
+                            fecha_pis=date(2026, 11, 5), folio='F-2')
+        self.subir(csv(('52BG9A', '04/11/2026', '17:11:00', 'SAYULA REMOTA', 'SAYULA REMOTA 13', '57.00', '1'),
+                       ('52BG9A', '05/11/2026', '09:04:00', 'LEON', 'SAN FRANCISCO 10', '102.00', '2'),
+                       ('52BG9A', '05/11/2026', '15:00:00', 'OCOTLAN', 'OCOTLAN 13', '11.00', '3'),
+                       ('52BG9A', '05/11/2026', '17:05:00', 'SAYULA REMOTA', 'SAYULA REMOTA 14', '57.00', '4'),
+                       ('52BG9A', '05/11/2026', '18:05:00', 'SAN MARCOS II', 'SAN MARCOS II 3', '316.00', '5'),
+                       ('52BG9A', '07/11/2026', '03:43:00', 'SAYULA', 'SAYULA 1', '57.00', '6')))
+        self.assertEqual(self.ligadas(m), ['LEON', 'OCOTLAN', 'SAN MARCOS II', 'SAYULA REMOTA', 'SAYULA REMOTA'])
+        self.assertEqual(self.ligadas(sig), ['SAYULA'])
+
+    def test_fletes_locales_no_se_ligan_y_colima_sale_por_manzanillo(self):
+        local = self.maniobra(origen='LAZARO C', destino='BODEGA RS', tipo_servicio='carga_suelta',
+                              fecha_pis=date(2026, 11, 10))
+        mismo = self.maniobra(origen='LAZARO CARDENAS', destino='LAZARO CARDENAS', tipo_servicio='carga_suelta',
+                              fecha_pis=date(2026, 11, 10), folio='A-2')
+        real = self.maniobra(origen='LAZARO C', destino='CD HIDALGO', tipo_servicio='carga_suelta',
+                             fecha_pis=date(2026, 11, 10), folio='A-3')
+        colima = self.maniobra(origen='COLIMA', destino='GUADALAJARA', tipo_servicio='carga_suelta',
+                               fecha_pis=date(2026, 11, 20), folio='A-4')
+        self.subir(csv(('52BG9A', '10/11/2026', '23:47:40', 'FELICIANO VIAPASS', 'CARDENAS-FELICIANO', '511.00', '1'),
+                       ('52BG9A', '20/11/2026', '08:34:00', 'SAN MARCOS II', 'SAN MARCOS II 1', '316.00', '2')))
+        self.assertEqual((self.ligadas(local), self.ligadas(mismo)), ([], []))
+        self.assertEqual(self.ligadas(real), ['FELICIANO VIAPASS'])
+        self.assertEqual(self.ligadas(colima), ['SAN MARCOS II'])
+
+    def test_sin_salida_cobrada_empieza_tras_la_pausa_sin_robar_la_del_otro_puerto(self):
+        # Lazaro sin FELICIANO ni LAS CANAS: empieza en STA CASILDA. El de
+        # Manzanillo no cobro nada: no se queda la salida de Lazaro ni lo de despues.
+        sin_feliciano = self.maniobra(origen='LAZARO C', destino='DURANGO', tipo_servicio='carga_suelta',
+                                      fecha_pis=date(2026, 7, 17))
+        manz = self.maniobra(origen='MANZANILLO', destino='QUERETARO', tipo_servicio='carga_suelta',
+                             fecha_pis=date(2026, 8, 25), folio='A-2')
+        lazaro = self.maniobra(origen='LAZARO C', destino='DURANGO', tipo_servicio='carga_suelta',
+                               fecha_pis=date(2026, 8, 27), folio='A-3')
+        self.subir(csv(('52BG9A', '17/07/2026', '15:51:00', 'STA CASILDA VIAPAS', 'CAJONES-4 CAMINOS', '182.00', '1'),
+                       ('52BG9A', '27/08/2026', '16:02:00', 'FELICIANO VIAPASS', 'CARDENAS-FELICIANO', '511.00', '2'),
+                       ('52BG9A', '28/08/2026', '18:19:00', 'M. CH. FRESNILLO', 'M. CH. FRESNILLO 6', '109.00', '3')))
+        self.assertEqual(self.ligadas(sin_feliciano), ['STA CASILDA VIAPAS'])
         self.assertEqual(self.ligadas(manz), [])
+        self.assertEqual(self.ligadas(lazaro), ['FELICIANO VIAPASS', 'M. CH. FRESNILLO'])
 
-    def test_redondo_no_acaba_en_el_otro_puerto(self):
-        # Sencillo desde Lazaro: San Marcos II no lo cierra, sigue abierto.
-        m = self.maniobra(origen='LAZARO CARDENAS', destino='DURANGO', tipo_servicio='sencillo',
-                          fecha_pis=date(2026, 11, 10))
-        self.subir(csv(('52BG9A', '10/11/2026', '23:47:40', 'FELICIANO VIAPASS', 'CARDENAS+FELICIANO', '511.00', '2'),
-                       ('52BG9A', '19/11/2026', '05:16:41', 'SAN MARCOS II', 'SAN MARCOS II 3', '316.00', '4'),
-                       ('52BG9A', '21/11/2026', '05:00:00', 'FELICIANO VIAPASS', 'FELICIANO+CARDENAS', '511.00', '6'),
-                       ('52BG9A', '22/11/2026', '05:00:00', 'DOVALI', 'DOVALI 4', '40.00', '7')))
-        self.assertEqual(len(self.ligadas(m)), 3)
-
-    def test_inicio_nunca_antes_del_dia_ni_despues_de_dos_dias(self):
+    def test_inicio_nunca_antes_del_dia_ni_despues_de_tres_dias(self):
         m = self.maniobra(origen='MANZANILLO', destino='SILAO', tipo_servicio='full',
                           ruta_inicio=datetime(2026, 11, 5, 18, 0, tzinfo=timezone.utc))  # UTC: 12:00 del 5 en Mexico
         self.subir(csv(('52BG9A', '04/11/2026', '20:00:00', 'ARMERIA VIAPASS', 'MANZANILLO-ARMERIA', '100.00', '1'),
                        ('52BG9A', '04/11/2026', '23:00:00', 'ARMERIA VIAPASS', 'ARMERIA-MANZANILLO', '100.00', '2')))
         self.assertEqual(self.ligadas(m), [])
-        self.subir(csv(('52BG9A', '07/11/2026', '23:00:00', 'ARMERIA VIAPASS', 'MANZANILLO-ARMERIA', '100.00', '3'),
-                       ('52BG9A', '08/11/2026', '10:00:00', 'SAYULA REMOTA', 'SAYULA 1', '57.00', '4'),
-                       ('52BG9A', '09/11/2026', '10:00:00', 'ARMERIA VIAPASS', 'ARMERIA-MANZANILLO', '100.00', '5')))
+        self.subir(csv(('52BG9A', '08/11/2026', '23:00:00', 'ARMERIA VIAPASS', 'MANZANILLO-ARMERIA', '100.00', '3'),
+                       ('52BG9A', '09/11/2026', '10:00:00', 'SAYULA REMOTA', 'SAYULA 1', '57.00', '4'),
+                       ('52BG9A', '10/11/2026', '10:00:00', 'ARMERIA VIAPASS', 'ARMERIA-MANZANILLO', '100.00', '5')))
         self.assertEqual(len(self.ligadas(m)), 3)
 
-    def test_fuera_de_los_dos_dias_no_se_liga(self):
-        m = self.maniobra(origen='MANZANILLO', destino='SILAO', tipo_servicio='full', fecha_pis=date(2026, 11, 5))
-        self.subir(csv(('52BG9A', '08/11/2026', '00:30:00', 'ARMERIA VIAPASS', 'MANZANILLO-ARMERIA', '100.00', '1')))
+    def test_fuera_de_los_tres_dias_no_se_liga(self):
+        m = self.maniobra(origen='MANZANILLO', destino='SILAO', tipo_servicio='carga_suelta',
+                          fecha_pis=date(2026, 11, 5))
+        self.subir(csv(('52BG9A', '09/11/2026', '00:30:00', 'ARMERIA VIAPASS', 'MANZANILLO-ARMERIA', '100.00', '1')))
         self.assertEqual(self.ligadas(m), [])
 
     def test_en_ruta_suma_lo_que_hay_y_la_siguiente_carga_completa(self):
@@ -163,7 +201,7 @@ class LigadoTests(Base):
         self.assertEqual(Gasto.objects.get(maniobra=m).gasto_tag, Decimal('655.00'))
         self.subir(csv(('52BG9A', '07/11/2026', '08:00:00', 'SAN MARCOS II', 'SAN MARCOS II 2', '316.00', '3'),
                        ('52BG9A', '08/11/2026', '08:00:00', 'LEON', 'LEON 2', '339.00', '4')))
-        self.assertEqual(Gasto.objects.get(maniobra=m).gasto_tag, Decimal('971.00'))
+        self.assertEqual(Gasto.objects.get(maniobra=m).gasto_tag, Decimal('1310.00'))
 
     def test_full_repartido_liga_cada_unidad_con_su_folio(self):
         m = self.maniobra(origen='MANZANILLO', destino='SILAO', tipo_servicio='full', fecha_pis=date(2026, 11, 5),
@@ -204,11 +242,11 @@ class DashboardsTests(Base):
         self.subir(csv(('52BG9A', '05/11/2026', '08:00:00', 'SAN MARCOS II', 'SAN MARCOS II 1', '316.00', '1'),
                        ('88BK5H', '05/11/2026', '08:00:00', 'SAN MARCOS II', 'SAN MARCOS II 1', '200.00', '2'),
                        ('52BG9A', '07/11/2026', '08:00:00', 'SAN MARCOS II', 'SAN MARCOS II 2', '316.00', '4'),
-                       # Sin viaje: el 30/11 a las 20:00 en Mexico ya es diciembre en UTC.
-                       ('52BG9A', '30/11/2026', '20:00:00', 'DOVALI', 'DOVALI 4', '40.00', '3')))
+                       # Sin viaje (antes de la salida): el 31/10 a las 20:00 en Mexico ya es noviembre en UTC.
+                       ('52BG9A', '31/10/2026', '20:00:00', 'DOVALI', 'DOVALI 4', '40.00', '3')))
         costos = costos_de([con_gasto, sin_gasto])
         self.assertEqual(costos, {con_gasto.pk: Decimal('632.00'), sin_gasto.pk: Decimal('200.00')})
         self.assertEqual(costos_por_concepto([sin_gasto])[sin_gasto.pk]['casetas'], Decimal('200.00'))
-        self.assertEqual(dict(casetas_sin_viaje(date(2026, 11, 1), date(2026, 12, 31))),
-                         {'2026-11': Decimal('40.00')})
-        self.assertEqual(dict(casetas_sin_viaje(date(2026, 11, 1), date(2026, 11, 30), '88BK5H')), {})
+        self.assertEqual(dict(casetas_sin_viaje(date(2026, 10, 1), date(2026, 11, 30))),
+                         {'2026-10': Decimal('40.00')})
+        self.assertEqual(dict(casetas_sin_viaje(date(2026, 10, 1), date(2026, 11, 30), '88BK5H')), {})
