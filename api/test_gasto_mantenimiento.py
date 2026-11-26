@@ -93,6 +93,8 @@ class MantenimientoTests(Base):
             self.assertEqual(r.status_code, 200)
         filas = self.cliente.get(f'{MANT}?unidad=ABC1234').data['results']
         self.assertEqual([f['unidad'] for f in filas], ['ABC1234'])
+        filas = self.cliente.get(f'{MANT}?remolque=REM123').data['results']
+        self.assertEqual([f['remolque'] for f in filas], ['REM123'])
 
 
 class GastoMantenimientoTests(Base):

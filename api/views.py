@@ -1137,9 +1137,10 @@ class _UnidadORemolqueViewSet(viewsets.ModelViewSet):
     authentication_classes = [JWTAuthentication]
     permission_classes     = [IsAuthenticated]
     throttle_classes       = [UserRateThrottle, AnonRateThrottle]
-    # Filtro por unidad en las dos paginas (usuario, 2026-11-26): ?unidad=PLACAS.
-    # En el servidor y no en el navegador, que solo recibe la primera pagina (60).
-    filterset_fields       = ['unidad']
+    # Filtro por unidad o remolque en las dos paginas (usuario, 2026-11-26):
+    # ?unidad=PLACAS / ?remolque=PLACAS. En el servidor y no en el navegador,
+    # que solo recibe la primera pagina (60).
+    filterset_fields       = ['unidad', 'remolque']
 
     def destroy(self, request, *args, **kwargs):
         if not request.user.is_staff:
