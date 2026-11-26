@@ -1,9 +1,6 @@
 /* Gastos TAG. Tabla, filtros y botones reutilizan NominaPage, FacturacionPage y
    MantenimientoPage (.gm-filtros); aquí solo lo propio: la carga del CSV. */
 .nomina-container .gt-acciones { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; }
-.nomina-container .gt-subir { display: grid; grid-template-columns: auto auto; align-items: center; gap: 6px 10px; }
-.nomina-container .gt-subir label { grid-column: 1 / -1; font-size: 13px; font-weight: 600; color: #374151; }
-.nomina-container .gt-subir input[type="file"] { font: inherit; font-size: 13px; max-width: 260px; }
 .nomina-container .gt-acciones .fc-accion { display: inline-flex; align-items: center; gap: 6px; }
 .nomina-container .gt-resumen { margin-top: 10px; min-height: 1lh; }
 .nomina-container .gt-sin-ligar { color: #6b7280; font-style: italic; }

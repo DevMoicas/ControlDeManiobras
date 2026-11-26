@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Upload, RefreshCw } from "lucide-react";
 import { apiClient } from "../api/apiClient";
 import { useAuthContext } from "../context/AuthContext";
@@ -38,6 +38,7 @@ export default function GastosTagPage() {
   const [subiendo, setSubiendo] = useState(false);
   const [religando, setReligando] = useState(false);
   const [resumen, setResumen] = useState("");
+  const archivoRef = useRef(null);
 
   // Lo más reciente primero (orden del backend). 60 por página: "Ver más" pide
   // la siguiente y la añade al final.
@@ -61,24 +62,37 @@ export default function GastosTagPage() {
 
   useEffect(() => { cargar(1); }, [cargar]);
 
+  // Uno por petición y en serie: cada archivo conserva el límite de 2 MB del
+  // backend y el ligado de uno no compite con el del siguiente.
   const subir = async (e) => {
-    e.preventDefault();
-    const form = e.currentTarget;
+    const input = e.currentTarget;
+    const archivos = [...input.files];
+    input.value = "";
+    if (!archivos.length) return;
     setSubiendo(true);
     setResumen("");
-    try {
-      const r = await apiClient.upload(`${ENDPOINT}cargar/`, new FormData(form));
-      const partes = [`${r.nuevas} casetas nuevas`, `${r.repetidas} ya estaban`];
-      if (r.ajenas.length) partes.push(`ignoradas por no ser unidades propias: ${r.ajenas.join(", ")}`);
-      if (r.errores.length) partes.push(`${r.errores.length} renglones no se pudieron leer (${r.errores.slice(0, 3).join("; ")}${r.errores.length > 3 ? "…" : ""})`);
-      setResumen(partes.join(" · "));
-      form.reset();
-      cargar(1);
-    } catch (err) {
-      alerta({ tipo: "error", msg: err.message });
-    } finally {
-      setSubiendo(false);
+    let nuevas = 0, repetidas = 0;
+    const ajenas = new Set(), errores = [], fallidos = [];
+    for (const archivo of archivos) {
+      const datos = new FormData();
+      datos.append("archivo", archivo);
+      try {
+        const r = await apiClient.upload(`${ENDPOINT}cargar/`, datos);
+        nuevas += r.nuevas;
+        repetidas += r.repetidas;
+        r.ajenas.forEach((a) => ajenas.add(a));
+        errores.push(...r.errores.map((x) => (archivos.length > 1 ? `${archivo.name}: ${x}` : x)));
+      } catch (err) {
+        fallidos.push(`${archivo.name} (${err.message})`);
+      }
     }
+    const partes = [`${nuevas} casetas nuevas`, `${repetidas} ya estaban`];
+    if (ajenas.size) partes.push(`ignoradas por no ser unidades propias: ${[...ajenas].join(", ")}`);
+    if (errores.length) partes.push(`${errores.length} renglones no se pudieron leer (${errores.slice(0, 3).join("; ")}${errores.length > 3 ? "…" : ""})`);
+    if (fallidos.length) partes.push(`no se subieron: ${fallidos.join("; ")}`);
+    setResumen(partes.join(" · "));
+    setSubiendo(false);
+    cargar(1);
   };
 
   const religar = async () => {
@@ -121,13 +135,10 @@ export default function GastosTagPage() {
       <div className="toolbar">
         <div className="np-resumen">{total} casetas</div>
         <div className="toolbar-acciones gt-acciones">
-          <form className="gt-subir" onSubmit={subir}>
-            <label htmlFor="gt-archivo">Archivo CSV del TAG</label>
-            <input id="gt-archivo" name="archivo" type="file" accept=".csv,text/csv" required />
-            <button type="submit" className="np-btn-calendario" disabled={subiendo}>
-              <Upload size={18} aria-hidden="true" /> {subiendo ? "Subiendo…" : "Subir CSV"}
-            </button>
-          </form>
+          <input ref={archivoRef} type="file" accept=".csv,text/csv" multiple hidden onChange={subir} />
+          <button type="button" className="np-btn-calendario" disabled={subiendo} onClick={() => archivoRef.current.click()}>
+            <Upload size={18} aria-hidden="true" /> {subiendo ? "Subiendo…" : "Subir CSV"}
+          </button>
           <button type="button" className="fc-accion" onClick={religar} disabled={religando}>
             <RefreshCw size={14} aria-hidden="true" /> {religando ? "Ligando…" : "Volver a ligar"}
           </button>
