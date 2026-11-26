@@ -113,13 +113,14 @@ def _numeros(tag):
     return re.sub(r'\D', '', tag or '')
 
 
+# Lo que identifica un cobro. Consecar solo no basta: el proveedor lo reusa
+# entre unidades, casetas y fechas, y hay cobros dobles reales con el mismo
+# (CSV del ano, 2026-11-26). Es el UNIQUE casetatag_cobro_unico.
+COBRO = ('tag', 'fecha_hora', 'caseta', 'importe', 'consecar')
+
+
 def _clave(f):
-    """Lo que identifica un cobro cuando Consecar viene en 0 (usuario, 2026-11-26)."""
-    return (f['unidad'], f['fecha_hora'], _norm(f['caseta']), f['importe'])
-
-
-def _sin_consecar(c):
-    return c in ('', '0')
+    return tuple(f[k] for k in COBRO)
 
 
 def cargar(contenido):
@@ -145,24 +146,16 @@ def cargar(contenido):
     filas = [f for f in filas if f['unidad'] in propias]
 
     with transaction.atomic(using=get_db_alias()):
-        con = {f['consecar'] for f in filas if not _sin_consecar(f['consecar'])}
-        vistos = set(CasetaTag.objects.filter(consecar__in=con).values_list('consecar', flat=True))
-        sin = [f for f in filas if _sin_consecar(f['consecar'])]
-        claves = set()
-        if sin:
-            existentes = CasetaTag.objects.filter(
-                Q(consecar='') | Q(consecar='0'), unidad__in={f['unidad'] for f in sin},
-                fecha_hora__in={f['fecha_hora'] for f in sin})
-            claves = {(c.unidad, c.fecha_hora, _norm(c.caseta), c.importe) for c in existentes}
+        ya = set(CasetaTag.objects.filter(fecha_hora__in={f['fecha_hora'] for f in filas})
+                 .values_list(*COBRO))
         nuevas = []
         for f in filas:
-            llave = _clave(f) if _sin_consecar(f['consecar']) else f['consecar']
-            ya = claves if _sin_consecar(f['consecar']) else vistos
-            if llave in ya:
+            if _clave(f) in ya:
                 continue
-            ya.add(llave)  # tambien descarta el repetido dentro del mismo archivo
+            ya.add(_clave(f))  # tambien descarta el repetido dentro del mismo archivo
             nuevas.append(CasetaTag(**f))
-        CasetaTag.objects.bulk_create(nuevas)
+        # ignore_conflicts: si otra carga simultanea ya lo metio, el UNIQUE manda.
+        CasetaTag.objects.bulk_create(nuevas, ignore_conflicts=True)
         ligar({f['unidad'] for f in filas})
     return {'nuevas': len(nuevas), 'repetidas': len(filas) - len(nuevas),
             'ajenas': ajenas, 'errores': errores}

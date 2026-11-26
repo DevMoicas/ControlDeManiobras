@@ -2203,8 +2203,8 @@ class CasetaTag(models.Model):
     # En positivo (el CSV lo trae como cargo: -$511.00).
     importe    = models.DecimalField(max_digits=10, decimal_places=2,
                                      validators=[MinValueValidator(0)])
-    # Numero unico de cada cobro. A veces viene en '0': entonces el repetido se
-    # reconoce por todo lo demas (casetas_tag.cargar).
+    # Folio del proveedor. NO es unico: lo reusa entre unidades y casetas, y a
+    # veces viene en '0'. El cobro lo identifica casetatag_cobro_unico.
     consecar   = models.CharField(max_length=30, blank=True, default='')
     # db_constraint=False: `maniobras` es managed=False y no existe en la base de
     # test (mismo caso que TorreFolio.tracto).
@@ -2218,8 +2218,8 @@ class CasetaTag(models.Model):
         ordering = ['-fecha_hora', '-id']
         constraints = [
             # El UNIQUE lo pone la base: dos cargas simultaneas no cuelan el mismo cobro.
-            models.UniqueConstraint(fields=['consecar'], condition=~models.Q(consecar__in=['', '0']),
-                                    name='casetatag_consecar_unico'),
+            models.UniqueConstraint(fields=['tag', 'fecha_hora', 'caseta', 'importe', 'consecar'],
+                                    name='casetatag_cobro_unico'),
         ]
 
     def __str__(self):

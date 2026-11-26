@@ -2,8 +2,8 @@
 al viaje que le toca. Las reglas estan en el docstring de api/casetas_tag.py.
 
 Lo que rompe en silencio:
-  · Subir dos veces el mismo archivo duplica el gasto (Consecar, o todo lo
-    demas cuando Consecar viene en 0).
+  · Subir dos veces el mismo archivo duplica el gasto; Consecar solo no lo
+    distingue: el proveedor lo reusa.
   · Una caseta de antes del dia de la maniobra abre el viaje equivocado.
   · San Marcos y Sayula no dicen sentido: solo son salida tras una pausa.
   · Un flete local (bodega, mismo puerto) se quedaria el viaje de otro.
@@ -100,9 +100,18 @@ class LecturaYCargaTests(Base):
                       ('TER9999', '23/11/2026', '11:00:00', 'DOVALI', 'DOVALI 4', '40.00', '222'))
         r = self.subir(archivo)
         self.assertEqual((r['nuevas'], r['ajenas']), (2, ['TER9999']))
-        # Consecar 0: el repetido se reconoce por placas, fecha, hora, caseta e importe.
+        # El repetido es el mismo TAG, fecha y hora, caseta, importe y Consecar.
         self.assertEqual(self.subir(archivo)['nuevas'], 0)
         self.assertEqual(CasetaTag.objects.count(), 2)
+
+    def test_el_mismo_consecar_en_otro_cobro_no_es_repetido(self):
+        # Del CSV del ano: el proveedor reusa Consecar, y un cobro doble real
+        # (24 s despues, mismo Consecar) tambien se guarda.
+        self.subir(csv(('52BG9A', '26/02/2026', '00:50:49', 'ECUANDUREO', 'ECUANDUREO VH 7', '90.00', '1504002'),
+                       ('88BK5H', '26/02/2026', '00:50:25', 'ECUANDUREO', 'ECUANDUREO VH 7', '90.00', '1504002'),
+                       ('52BG9A', '11/05/2026', '13:45:22', 'JALOSTOTITLAN', 'JALOSTOTITLAN 2', '210.00', '2288068'),
+                       ('52BG9A', '11/05/2026', '13:45:46', 'JALOSTOTITLAN', 'JALOSTOTITLAN 2', '210.00', '2288068')))
+        self.assertEqual(CasetaTag.objects.count(), 4)
 
     def test_la_unidad_sale_de_los_numeros_del_tag_pase_y_si_no_de_las_placas(self):
         # El TAG del CSV (csv() pone 'IMDM1..') es el del tracto 88BK5H aunque
