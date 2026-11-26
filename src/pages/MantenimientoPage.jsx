@@ -115,11 +115,15 @@ function Registros({ pagina }) {
   const [unidad, setUnidad] = useState("");
   const [remolque, setRemolque] = useState("");
   const [guardando, setGuardando] = useState(false);
+  // Filtro por unidad (usuario, 2026-11-26): lo aplica el backend (?unidad=),
+  // porque aquí solo llega la primera página.
+  const [filtroUnidad, setFiltroUnidad] = useState("");
 
   const cargar = useCallback(async () => {
     setCargando(true);
     try {
-      const data = await apiClient.get(endpoint);
+      const data = await apiClient.get(filtroUnidad
+        ? `${endpoint}?unidad=${encodeURIComponent(filtroUnidad)}` : endpoint);
       // ponytail: solo la primera página de la API (60). Paginar cuando haya más.
       setFilas(data.results ?? data);
     } catch (err) {
@@ -127,7 +131,7 @@ function Registros({ pagina }) {
     } finally {
       setCargando(false);
     }
-  }, [endpoint, alerta]);
+  }, [endpoint, filtroUnidad, alerta]);
 
   useEffect(() => { cargar(); }, [cargar]);
 
@@ -186,6 +190,12 @@ function Registros({ pagina }) {
 
       <div className="toolbar">
         <div className="np-resumen">{filas.length} registros</div>
+        <div className="fz-campo-tipo">Filtrar por unidad
+          <div className="gm-acciones">
+            <PlacasSelector currentValue={filtroUnidad} onSelect={(p) => setFiltroUnidad(p || "")} />
+            {filtroUnidad && <button className="fc-accion" onClick={() => setFiltroUnidad("")}>Quitar filtro</button>}
+          </div>
+        </div>
         <div className="toolbar-acciones">
           <button className="np-btn-calendario" onClick={() => abrir()}>
             <Plus size={18} aria-hidden="true" /> Registrar
@@ -206,7 +216,7 @@ function Registros({ pagina }) {
             {cargando && filas.length === 0 ? (
               <tr><td colSpan={columnas} className="np-vacio">Cargando…</td></tr>
             ) : filas.length === 0 ? (
-              <tr><td colSpan={columnas} className="np-vacio">{vacio}</td></tr>
+              <tr><td colSpan={columnas} className="np-vacio">{filtroUnidad ? `Sin registros de ${filtroUnidad}.` : vacio}</td></tr>
             ) : filas.map((g) => (
               <tr key={g.id}>
                 {/* Uno u otro: comparten columna (usuario, 2026-11-25). */}
