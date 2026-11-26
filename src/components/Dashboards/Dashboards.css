@@ -564,3 +564,37 @@
 .db-figura-lado { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: 24px; }
 .db-figura-lado > .db-leyenda { flex-direction: column; gap: 8px; }
 @media (max-width: 640px) { .db-figura-lado { grid-template-columns: 1fr; } }
+
+/* ── Imprimir / PDF (Resumen general) ─────────────────────────────────────── */
+.db-titulo-fila { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.db-imprimir {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border: 1px solid var(--line, #dce4e8);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--navy, #102a43);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.db-imprimir:hover:not(:disabled) { border-color: #2563eb; color: #2563eb; }
+.db-imprimir:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.db-imprimir:disabled { opacity: 0.5; cursor: default; }
+
+/* En papel solo el panel: sin menú lateral, título de página, pestañas ni el
+   botón. Las gráficas de Recharts llevan el ancho de pantalla en px; con
+   max-width y height:auto el SVG (tiene viewBox) se escala a la hoja. */
+@media print {
+  @page { margin: 12mm; }
+  .bl, .db-titulo-pagina, .db-selector, .db-imprimir { display: none !important; }
+  .app-shell, .app-contenido, .db-pagina { display: block !important; margin: 0 !important; padding: 0 !important; }
+  .db-panel { border: 0; box-shadow: none; margin: 0; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .db-cabecera, .db-cuerpo { padding-inline: 0; }
+  .db-figura, .db-kpi { break-inside: avoid; }
+  .recharts-responsive-container, .recharts-wrapper { width: 100% !important; height: auto !important; }
+  .recharts-surface { max-width: 100%; height: auto; }
+}

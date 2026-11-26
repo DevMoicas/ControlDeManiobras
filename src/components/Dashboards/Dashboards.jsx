@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { TrendingUp, TrendingDown, TriangleAlert, CircleCheck, CircleX } from "lucide-react";
+import { TrendingUp, TrendingDown, TriangleAlert, CircleCheck, CircleX, Printer } from "lucide-react";
 import {
   ResponsiveContainer, XAxis, YAxis, CartesianGrid, Tooltip,
   AreaChart, Area, LineChart, Line, ScatterChart, Scatter, ReferenceLine, ZAxis, Treemap, Sankey, LabelList,
@@ -324,11 +324,27 @@ const estiloTooltip = {
   labelStyle: { color: "#102a43", fontWeight: 700 },
 };
 
-function Panel({ titulo, filtros, children, cargando, error }) {
+// `imprimir`: botón al diálogo del navegador (Guardar como PDF); el @media print
+// de Dashboards.css deja solo el panel (usuario, 2026-11-26). El título del
+// documento pasa a ser el del panel para que el PDF se llame así.
+function imprimirComo(titulo) {
+  const antes = document.title;
+  document.title = titulo;
+  window.print();
+  document.title = antes;
+}
+function Panel({ titulo, filtros, children, cargando, error, imprimir = false }) {
   return (
     <section className="db-panel" aria-busy={cargando}>
       <header className="db-cabecera">
-        <h2>{titulo}</h2>
+        <div className="db-titulo-fila">
+          <h2>{titulo}</h2>
+          {imprimir && (
+            <button type="button" className="db-imprimir" disabled={cargando} onClick={() => imprimirComo(titulo)}>
+              <Printer size={15} aria-hidden="true" /> Imprimir / PDF
+            </button>
+          )}
+        </div>
         {filtros}
       </header>
       <div className="db-cuerpo">
@@ -1287,7 +1303,7 @@ export function ResumenGeneral() {
     .filter((x) => x.valor > 0);
   const totalComp = composicion.reduce((s, x) => s + x.valor, 0);
   return (
-    <Panel titulo="Resumen general" {...actual} filtros={<BarraFiltros estado={estado} />}>
+    <Panel titulo="Resumen general" {...actual} imprimir filtros={<BarraFiltros estado={estado} />}>
       <CifrasResumen t={t} p={p} />
       {faltan.length > 0 && <Aviso>Faltan pagos de gastos fijos por capturar en: {faltan.join(", ")}.</Aviso>}
       <Grafica titulo="Ingresos y egresos por mes" alto={260} vacia={sinValores(meses, ["ventas", "egresos"])}
