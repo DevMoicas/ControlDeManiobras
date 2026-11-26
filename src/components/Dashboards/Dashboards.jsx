@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, createContext, useContext } from "react";
 import { TrendingUp, TrendingDown, TriangleAlert, CircleCheck, CircleX, Printer } from "lucide-react";
 import {
   ResponsiveContainer, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -303,9 +303,10 @@ function BloqueTreemap({ x, y, width, height, name, value, color, texto = "#fff"
 // `clave`: lista bajo la gráfica con nombre y cifra de cada parte (treemaps).
 // claveIzquierda: la clave en columna a la izquierda de la gráfica, no debajo.
 function Grafica({ titulo, leyenda, alto = 240, vacia = false, clave, claveIzquierda = false, children }) {
+  const papel = useContext(Imprimiendo);
   const grafica = vacia
     ? <p className="db-grafica-vacia" style={{ minHeight: alto }}>Sin datos en el periodo.</p>
-    : <ResponsiveContainer width="100%" height={alto}>{children}</ResponsiveContainer>;
+    : <ResponsiveContainer width={papel ? PAPEL.ancho : "100%"} height={papel ? PAPEL.alto : alto}>{children}</ResponsiveContainer>;
   return (
     <figure className="db-figura">
       <div className="db-seccion-cabeza">
@@ -325,22 +326,33 @@ const estiloTooltip = {
 };
 
 // `imprimir`: botón al diálogo del navegador (Guardar como PDF); el @media print
-// de Dashboards.css deja solo el panel (usuario, 2026-11-26). El título del
-// documento pasa a ser el del panel para que el PDF se llame así.
-function imprimirComo(titulo) {
-  const antes = document.title;
-  document.title = titulo;
-  window.print();
-  document.title = antes;
-}
+// de Dashboards.css deja solo el panel, una gráfica por hoja (usuario,
+// 2026-11-26). Recharts mide en px de pantalla, así que antes de imprimir las
+// gráficas se vuelven a pintar al tamaño de la hoja (PAPEL: cabe en carta y A4
+// con 12 mm de margen) y se espera a que acabe su animación de 400 ms.
+// ponytail: Ctrl+P directo no pasa por aquí y sale con el tamaño de pantalla.
+const Imprimiendo = createContext(false);
+const PAPEL = { ancho: 700, alto: 480 };
 function Panel({ titulo, filtros, children, cargando, error, imprimir = false }) {
+  const [imprimiendo, setImprimiendo] = useState(false);
+  useEffect(() => {
+    if (!imprimiendo) return;
+    const id = setTimeout(() => {
+      const antes = document.title;
+      document.title = titulo; // nombre del PDF
+      window.print();
+      document.title = antes;
+      setImprimiendo(false);
+    }, 500);
+    return () => clearTimeout(id);
+  }, [imprimiendo, titulo]);
   return (
     <section className="db-panel" aria-busy={cargando}>
       <header className="db-cabecera">
         <div className="db-titulo-fila">
           <h2>{titulo}</h2>
           {imprimir && (
-            <button type="button" className="db-imprimir" disabled={cargando} onClick={() => imprimirComo(titulo)}>
+            <button type="button" className="db-imprimir" disabled={cargando || imprimiendo} onClick={() => setImprimiendo(true)}>
               <Printer size={15} aria-hidden="true" /> Imprimir / PDF
             </button>
           )}
@@ -348,7 +360,9 @@ function Panel({ titulo, filtros, children, cargando, error, imprimir = false })
         {filtros}
       </header>
       <div className="db-cuerpo">
-        {error ? <Aviso>No se pudo cargar: {error}</Aviso> : children}
+        <Imprimiendo.Provider value={imprimiendo}>
+          {error ? <Aviso>No se pudo cargar: {error}</Aviso> : children}
+        </Imprimiendo.Provider>
       </div>
     </section>
   );

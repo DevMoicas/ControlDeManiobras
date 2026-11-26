@@ -586,8 +586,7 @@
 .db-imprimir:disabled { opacity: 0.5; cursor: default; }
 
 /* En papel solo el panel: sin menú lateral, título de página, pestañas ni el
-   botón. Las gráficas de Recharts llevan el ancho de pantalla en px; con
-   max-width y height:auto el SVG (tiene viewBox) se escala a la hoja. */
+   botón. Una gráfica por hoja; su tamaño lo pone Panel (PAPEL) en el JSX. */
 @media print {
   @page { margin: 12mm; }
   .bl, .db-titulo-pagina, .db-selector, .db-imprimir { display: none !important; }
@@ -595,6 +594,5 @@
   .db-panel { border: 0; box-shadow: none; margin: 0; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .db-cabecera, .db-cuerpo { padding-inline: 0; }
   .db-figura, .db-kpi { break-inside: avoid; }
-  .recharts-responsive-container, .recharts-wrapper { width: 100% !important; height: auto !important; }
-  .recharts-surface { max-width: 100%; height: auto; }
+  .db-figura ~ .db-figura { break-before: page; }
 }
