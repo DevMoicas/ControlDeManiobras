@@ -190,3 +190,25 @@ class PermisosTests(Base):
         self.assertEqual(self.cliente.delete(f'{URL}{caseta.pk}/').status_code, 403)
         self.assertEqual(self.admin.delete(f'{URL}{caseta.pk}/').status_code, 204)
         self.assertIsNone(Gasto.objects.get(pk=gasto.pk).gasto_tag)
+
+
+class DashboardsTests(Base):
+    """Ningun peso se pierde ni se cuenta dos veces (usuario, 2026-11-26)."""
+
+    def test_ligada_con_gasto_por_gasto_tag_sin_gasto_al_costo_y_sin_viaje_por_mes(self):
+        from api.dashboards import casetas_sin_viaje, costos_de, costos_por_concepto
+        con_gasto = self.maniobra(origen='MANZANILLO', destino='SILAO', tipo_servicio='sencillo',
+                                  fecha_pis=date(2026, 11, 5))
+        sin_gasto = Maniobra.objects.create(unidad='88BK5H', folio='B-1', origen='MANZANILLO', destino='SILAO',
+                                            tipo_servicio='sencillo', fecha_pis=date(2026, 11, 5))
+        self.subir(csv(('52BG9A', '05/11/2026', '08:00:00', 'SAN MARCOS II', 'SAN MARCOS II 1', '316.00', '1'),
+                       ('88BK5H', '05/11/2026', '08:00:00', 'SAN MARCOS II', 'SAN MARCOS II 1', '200.00', '2'),
+                       ('52BG9A', '07/11/2026', '08:00:00', 'SAN MARCOS II', 'SAN MARCOS II 2', '316.00', '4'),
+                       # Sin viaje: el 30/11 a las 20:00 en Mexico ya es diciembre en UTC.
+                       ('52BG9A', '30/11/2026', '20:00:00', 'DOVALI', 'DOVALI 4', '40.00', '3')))
+        costos = costos_de([con_gasto, sin_gasto])
+        self.assertEqual(costos, {con_gasto.pk: Decimal('632.00'), sin_gasto.pk: Decimal('200.00')})
+        self.assertEqual(costos_por_concepto([sin_gasto])[sin_gasto.pk]['casetas'], Decimal('200.00'))
+        self.assertEqual(dict(casetas_sin_viaje(date(2026, 11, 1), date(2026, 12, 31))),
+                         {'2026-11': Decimal('40.00')})
+        self.assertEqual(dict(casetas_sin_viaje(date(2026, 11, 1), date(2026, 11, 30), '88BK5H')), {})

@@ -13,6 +13,9 @@ Reglas que valen en todos (plan, Fase 6):
   maniobras.fecha_entrega_mercancia, que es `date`; la copia de gastos es
   texto con formatos mezclados y el sistema la sincroniza desde la maniobra.
 - Servicio: tipo_servicio, con la heurística vieja de respaldo (P1).
+- Casetas TAG (usuario, 2026-11-26): las ligadas a un viaje entran por
+  Gasto.gasto_tag; las de una maniobra sin gasto, al costo de esa maniobra; las
+  sin viaje, por el mes de la caseta (casetas_sin_viaje).
 - Local = origen y destino iguales sin acentos ni mayúsculas (P39).
 """
 import re
@@ -30,7 +33,8 @@ from rest_framework.response import Response
 from .facturacion import (ZONA_OPERACION, _dinero, cobranza_semanal, principal_de,
                           puede_finanzas, tramo, vencimiento)
 from .finanzas import falta_pago
-from .models import (Abono, CapturaMensual, CargaCombustible, Chofer, CuentaPorPagar, Factura, Gasto,
+from .casetas_tag import ZONA as ZONA_TAG
+from .models import (Abono, CapturaMensual, CargaCombustible, CasetaTag, Chofer, CuentaPorPagar, Factura, Gasto,
                      GastoFijo, GastoFijoPago, Maniobra, Pago, ReporteViaje, SueldoHistorial, Tracto,
                      fecha_de_ingreso)
 
@@ -163,7 +167,33 @@ def costos_de(maniobras):
     for folio, total in (CargaCombustible.objects.filter(reporte__folio__in=folios, total_urea__isnull=False)
                          .values_list('reporte__folio', 'total_urea')):
         urea[folios[folio]] += total
-    return {m.pk: (gastos.get(m.pk) or Decimal('0')) + urea[m.pk] for m in maniobras}
+    tag = tag_sin_gasto(ids, gastos)
+    return {m.pk: (gastos.get(m.pk) or Decimal('0')) + urea[m.pk] + tag[m.pk] for m in maniobras}
+
+
+def tag_sin_gasto(ids, con_gasto):
+    """{maniobra_id: casetas TAG} de las maniobras SIN gasto: las que tienen
+    gasto ya las llevan en gasto_tag (casetas_tag.volcar_al_gasto)."""
+    tag = defaultdict(Decimal)
+    for mid, total in (CasetaTag.objects.filter(maniobra_id__in=[i for i in ids if i not in con_gasto])
+                       .values('maniobra_id').annotate(t=Sum('importe')).values_list('maniobra_id', 't')):
+        tag[mid] = total
+    return tag
+
+
+def casetas_sin_viaje(desde, hasta, unidad=''):
+    """{mes: importe} de las casetas TAG que no se ligaron a ningun viaje, por
+    el mes (en hora de operacion) en que se cruzaron. No tienen servicio,
+    cliente ni operador: solo las filtra la unidad."""
+    qs = CasetaTag.objects.filter(
+        maniobra__isnull=True,
+        fecha_hora__gte=datetime.combine(desde, datetime.min.time(), tzinfo=ZONA_TAG),
+        fecha_hora__lt=datetime.combine(hasta + timedelta(days=1), datetime.min.time(), tzinfo=ZONA_TAG))
+    meses = defaultdict(Decimal)
+    for placas, cuando, importe in qs.values_list('unidad', 'fecha_hora', 'importe'):
+        if not unidad or normalizar(placas) == unidad:
+            meses[_mes(cuando.astimezone(ZONA_TAG))] += importe
+    return meses
 
 
 # Conceptos del gasto de un viaje para la composición de gastos (Resumen
@@ -184,10 +214,12 @@ def costos_por_concepto(maniobras):
     gastos = {g['maniobra_id']: g for g in
               Gasto.objects.filter(maniobra_id__in=[m.pk for m in maniobras]).values('maniobra_id', *campos)}
     totales = costos_de(maniobras)
+    tag = tag_sin_gasto([m.pk for m in maniobras], gastos)
     salida = {}
     for m in maniobras:
         g = gastos.get(m.pk, {})
         c = {k: sum((g.get(x) or Decimal('0') for x in cs), Decimal('0')) for k, cs in CONCEPTOS_GASTO.items()}
+        c['casetas'] += tag[m.pk]  # casetas TAG de una maniobra sin gasto
         # La urea no es un campo del gasto: es lo que costos_de suma aparte.
         c['combustible'] += totales[m.pk] - sum(c.values(), Decimal('0'))
         salida[m.pk] = c
@@ -294,10 +326,17 @@ def gastos_mensuales(f):
         fila = meses[_mes(m.fecha_entrega_mercancia)]
         fila['costo'] += costos[m.pk]
         fila['por_servicio'][servicio_de(m)] += costos[m.pk]
+    # Casetas TAG sin viaje: sin servicio, cliente ni operador, asi que solo
+    # entran sin filtros o con el de unidad.
+    solo_unidad = not any((f.cliente, f.servicio, f.operador, f.ruta, f.destino, f.maniobra, f.alcance))
+    sin_viaje = casetas_sin_viaje(f.desde, f.hasta, f.unidad) if solo_unidad else {}
+    for k, importe in sin_viaje.items():
+        meses[k]['costo'] += importe
     return {
         'meses': [{'mes': v['mes'], 'costo': _dinero(v['costo']),
                    'por_servicio': {k: _dinero(x) for k, x in v['por_servicio'].items()}}
                   for v in meses.values()],
+        'casetas_sin_viaje': _dinero(sum(sin_viaje.values(), Decimal('0'))),
         'opciones': _opciones(list(_maniobras_por_entrega(f))),
     }
 
@@ -358,6 +397,9 @@ def utilidad_mensual(f):
         costo_ventas[_mes(m.fecha_entrega_mercancia)] += costos[m.pk]
         for k, v in conceptos[m.pk].items():
             por_concepto[_mes(m.fecha_entrega_mercancia)][k] += v
+    for k, importe in casetas_sin_viaje(f.desde, f.hasta).items():
+        costo_ventas[k] += importe
+        por_concepto[k]['casetas'] += importe
     fijos = defaultdict(Decimal)
     for mes, monto in GastoFijoPago.objects.filter(
             mes__range=(f.desde.replace(day=1), f.hasta), monto__isnull=False).values_list('mes', 'monto'):
@@ -596,6 +638,8 @@ def costos_por_unidad(f):
         'viajes': [{'maniobra': m.pk, 'folio': m.folio, 'unidad': m.unidad, 'destino': m.destino,
                     'costo': _dinero(costos[m.pk])} for m in maniobras],
         'diesel': diesel_de(maniobras, f.clase),
+        # Fuera de la tabla: no tienen servicio y este panel siempre va por uno.
+        'casetas_sin_viaje': _dinero(sum(casetas_sin_viaje(f.desde, f.hasta, f.unidad).values(), Decimal('0'))),
         'opciones': _opciones(list(_maniobras_por_entrega(f))),
     }
 
