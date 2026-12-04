@@ -40,7 +40,7 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
 from django.db.models import Case, CharField, Count, F, IntegerField, Max, Q, Value, When
-from django.db.models.functions import Concat, Substr
+from django.db.models.functions import Concat, Greatest, Substr
 from django.http import FileResponse, HttpResponse
 from openpyxl import Workbook, load_workbook
 from openpyxl.worksheet.page import PageMargins
@@ -583,6 +583,25 @@ def _es_de_fraba(maniobra):
     return (maniobra.transportista or '').strip().upper() in ('', _TRANSPORTISTA_PROPIO)
 
 
+def _marcar_asignacion_folios(maniobra, antes):
+    """Apunta cuándo se asignó cada folio que llega nuevo (vacío → X o X → Y).
+
+    Es lo que ordena el selector de folios (folios_recientes): el último
+    asignado, arriba. Va con update() para no repetir el save() completo.
+    """
+    ahora = timezone.now()
+    cambios = {
+        f'{campo}_asignado_en': ahora
+        for campo in ('folio', 'folio_2')
+        if (getattr(maniobra, campo) or '').strip()
+        not in ('', (antes.get(campo) or '').strip())
+    }
+    if cambios:
+        Maniobra.objects.filter(pk=maniobra.pk).update(**cambios)
+        for campo, valor in cambios.items():
+            setattr(maniobra, campo, valor)
+
+
 def _crear_gasto_del_folio(maniobra, usuario):
     """Crea el gasto del viaje al asignarle su folio. Devuelve si lo creo.
 
@@ -772,15 +791,17 @@ def _crear_vacios_del_folio(maniobra, usuario):
     """Da de alta en Vacios los contenedores del viaje. Devuelve cuantos creo.
 
     Nacen en 'pendiente' —lo que hay que hacer con ellos esta por hacer—, con
-    el STATUS EIR tambien en 'pendiente' y con el operador del viaje ya puesto
-    en OP DEL VIAJE. Lo demas (patio, fechas,
-    coordinador) se captura en Vacios como hasta ahora.
+    el STATUS EIR tambien en 'pendiente', con el operador del viaje ya puesto
+    en OP DEL VIAJE y el coordinador de su unidad (usuario, 2026-12-03). Lo
+    demas (patio, fechas) se captura en Vacios como hasta ahora.
     """
     filas = _filas_de_vacios(maniobra)
     if len(filas) == 2:
         _separar_full_repartido(filas, usuario)
     creados = 0
-    for contenedor, tipo, operador in filas:
+    # Fila 1 = unidad del primer operador; la 2 (Full repartido) = la del segundo.
+    unidades = (maniobra.unidad, maniobra.unidad_2)
+    for k, (contenedor, tipo, operador) in enumerate(filas):
         if _vacio_pendiente(contenedor):
             continue
         Vacio.objects.create(
@@ -792,6 +813,7 @@ def _crear_vacios_del_folio(maniobra, usuario):
             contenedor=contenedor,
             tipo_contenedor=tipo,
             operador=operador,
+            coordinador=_coordinador_de_la_unidad(unidades[k]) or None,
             status='pendiente',
             # El EIR tambien empieza por hacer: naciendo en blanco, alguien
             # tenia que marcar 'Pendiente' a mano en cada vacio.
@@ -853,24 +875,18 @@ def _recoleccion_del_puerto(maniobra, propias=None):
     return 'propio' if es_propia else 'tercero'
 
 
-def _coordinador_del_operador(nombre, mapa=None):
-    """El coordinador asignado al chofer que lleva el viaje, o ''.
+def _coordinador_de_la_unidad(placas):
+    """El coordinador de la unidad (tracto) del viaje, o ''.
 
-    Por NOMBRE, que es como enlaza ya el sistema chofer y maniobra (ver
-    _validar_operador_vigente). Un operador que no este en el catalogo —o un
-    chofer al que aun no se le ha puesto coordinador— deja el campo vacio y se
-    elige a mano en el reporte.
-
-    `mapa` es {nombre: coordinador} ya resuelto, por el mismo motivo que
-    `propias` en _recoleccion_del_puerto: folios_recientes lo arma de una vez
-    para toda la pagina en lugar de una consulta por folio.
+    Por PLACAS, que es lo que guarda la maniobra en `unidad`/`unidad_2` (las
+    mismas que resuelven el tracto en folios_recientes). Una unidad que no este
+    en el catalogo —de un tercero— o sin coordinador deja el campo vacio y se
+    elige a mano.
     """
-    if not (nombre or '').strip():
+    placas = (placas or '').strip()
+    if not placas:
         return ''
-    if mapa is not None:
-        return mapa.get(nombre) or ''
-    chofer = Chofer.objects.filter(nombre=nombre).first()
-    return (chofer.coordinador if chofer else '') or ''
+    return Tracto.objects.filter(placas=placas).values_list('coordinador', flat=True).first() or ''
 
 
 def _cita_del_folio(maniobra):
@@ -958,7 +974,7 @@ def _reportes_del_viaje(maniobra):
         salida.append((folio, {
             **comun,
             'operador':    operador or '',
-            'coordinador': _coordinador_del_operador(operador),
+            'coordinador': _coordinador_de_la_unidad(unidad),
             'unidad':      unidad or '',
             'remolque_1':  remolque_1 or '',
             'remolque_2':  remolque_2 or '',
@@ -1402,6 +1418,7 @@ class ManiobraViewSet(CambiosMixin, AuditoriaMixin, viewsets.ModelViewSet):
         with transaction.atomic(using=get_db_alias()):
             super().perform_create(serializer)
             maniobra = serializer.instance
+            _marcar_asignacion_folios(maniobra, {})
             if (maniobra.folio or '').strip():
                 _crear_gasto_del_folio(maniobra, self._usuario())
                 _crear_vacios_del_folio(maniobra, self._usuario())
@@ -1447,6 +1464,7 @@ class ManiobraViewSet(CambiosMixin, AuditoriaMixin, viewsets.ModelViewSet):
         with transaction.atomic(using=get_db_alias()):
             super().perform_update(serializer)
             maniobra = serializer.instance
+            _marcar_asignacion_folios(maniobra, antes)
             if quita_folio:
                 Gasto.objects.filter(maniobra=maniobra).delete()
             # Solo al pasar de vacio a lleno. Cambiar un folio por otro no crea
@@ -1553,7 +1571,13 @@ class ManiobraViewSet(CambiosMixin, AuditoriaMixin, viewsets.ModelViewSet):
             consulta = consulta.filter(
                 Q(folio__icontains=buscar) | Q(folio_2__icontains=buscar))
 
-        maniobras = consulta.select_related('cliente_fk').order_by('-id')[:50]
+        # El último folio ASIGNADO, arriba (no la última maniobra creada: una
+        # creada hace días que hoy recibe su folio tiene que salir primero).
+        # GREATEST de Postgres ignora los NULL; sin fecha (folios previos a la
+        # 0093 sin gasto ni reporte) van al final, por id como antes.
+        maniobras = consulta.select_related('cliente_fk').annotate(
+            asignado=Greatest('folio_asignado_en', 'folio_2_asignado_en'),
+        ).order_by(F('asignado').desc(nulls_last=True), '-id')[:50]
         # Mapa placas → tracto: resuelve Tipo de Unidad y Modelo sin N consultas.
         # Incluye los dos tractos —la Bitácora de Sueño del operador 2 necesita el
         # suyo igual que la del 1— y ADEMÁS `placas_pis`, que no es la unidad del
@@ -1581,20 +1605,6 @@ class ManiobraViewSet(CambiosMixin, AuditoriaMixin, viewsets.ModelViewSet):
             c.nombre_cliente: c
             for c in Cliente.objects.filter(nombre_cliente__in=nombres_cliente)
         } if nombres_cliente else {}
-        # Mapa nombre → coordinador del chofer, mismo patrón que los anteriores.
-        # Lo pide el reporte de viaje al elegir el folio a mano; el que se abre
-        # solo al asignarlo lo saca del mismo sitio (_coordinador_del_operador),
-        # así que las dos vías precargan lo mismo.
-        nombres_operador = {
-            nombre
-            for m in maniobras
-            for nombre in (m.asignacion_operador_status, m.operador_2)
-            if nombre
-        }
-        coordinadores = dict(
-            Chofer.objects.filter(nombre__in=nombres_operador)
-                          .values_list('nombre', 'coordinador')
-        ) if nombres_operador else {}
 
         # Un Full trae DOS folios y la maniobra entra en la consulta si cualquiera
         # de los dos casa. Sin volver a mirar folio a folio, buscar "894"
@@ -1701,9 +1711,8 @@ class ManiobraViewSet(CambiosMixin, AuditoriaMixin, viewsets.ModelViewSet):
                     'ccp':         m.ccp or '',
                     # Operador, unidad y remolques del registro (autollenado de documentos)
                     'operador':    m.asignacion_operador_status or '',      # nombre del operador asignado
-                    # El coordinador SÍ es de cada folio: va pegado a su operador.
-                    'coordinador': _coordinador_del_operador(
-                        m.asignacion_operador_status, coordinadores),
+                    # El coordinador SÍ es de cada folio: va con su unidad.
+                    'coordinador': (tracto.coordinador if tracto else '') or '',
                     'placas':      m.unidad or '',                          # placas del tracto asignado
                     'tipo_unidad': (tracto.unidad if tracto else '') or '', # Tipo de Unidad
                     'anio':        str(tracto.anio) if tracto and tracto.anio is not None else '',  # Modelo
@@ -1722,7 +1731,7 @@ class ManiobraViewSet(CambiosMixin, AuditoriaMixin, viewsets.ModelViewSet):
                     'folio':       m.folio_2,
                     'ccp':         m.ccp_2 or '',
                     'operador':    m.operador_2 or '',
-                    'coordinador': _coordinador_del_operador(m.operador_2, coordinadores),
+                    'coordinador': (tracto_2.coordinador if tracto_2 else '') or '',
                     'placas':      m.unidad_2 or '',
                     'tipo_unidad': (tracto_2.unidad if tracto_2 else '') or '',
                     'anio':        str(tracto_2.anio) if tracto_2 and tracto_2.anio is not None else '',
@@ -1732,6 +1741,12 @@ class ManiobraViewSet(CambiosMixin, AuditoriaMixin, viewsets.ModelViewSet):
                     # esté guardado en su columna o todavía dentro de la primera.
                     'parte': '2',
                 })
+        # Un Full da dos filas y cada folio se asignó cuando fuera: cada fila va
+        # por la fecha de SU folio. sort es estable: sin fecha, el orden de arriba.
+        fechas = {(m.id, m.folio): m.folio_asignado_en for m in maniobras}
+        fechas.update({(m.id, m.folio_2): m.folio_2_asignado_en for m in maniobras})
+        nunca = datetime.min.replace(tzinfo=dt_timezone.utc)
+        data.sort(key=lambda f: fechas.get((f['id'], f['folio'])) or nunca, reverse=True)
         return Response(data)
 
     def destroy(self, request, *args, **kwargs):

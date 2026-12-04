@@ -47,8 +47,9 @@ class BaseReporteAutomatico(TestCase):
     @classmethod
     def setUpClass(cls):
         # Todas son managed=False y settings_test no las crea. Gasto y Vacio
-        # entran porque el mismo PATCH dispara sus automatismos; Chofer y Tracto
-        # porque el reporte lee de ellos el coordinador y la recoleccion.
+        # entran porque el mismo PATCH dispara sus automatismos; Tracto porque
+        # el reporte lee de el el coordinador y la recoleccion; Chofer por el
+        # operador vigente.
         super().setUpClass()
         with connections['standard'].schema_editor() as editor:
             editor.create_model(Maniobra)
@@ -90,8 +91,12 @@ class BaseReporteAutomatico(TestCase):
         return Tracto.objects.create(no_eco='01', unidad='KENWORTH', anio=2020,
                                      placas=placas, tipo='TRACTO')
 
-    def chofer(self, nombre='JUAN PEREZ', coordinador='ANA LOPEZ'):
-        return Chofer.objects.create(nombre=nombre, coordinador=coordinador)
+    def chofer(self, nombre='JUAN PEREZ'):
+        return Chofer.objects.create(nombre=nombre)
+
+    def unidad(self, placas, coordinador, no_eco='01'):
+        return Tracto.objects.create(no_eco=no_eco, unidad='KENWORTH', anio=2020,
+                                     placas=placas, tipo='TRACTO', coordinador=coordinador)
 
 
 class SeAbreElReporteTests(BaseReporteAutomatico):
@@ -336,65 +341,85 @@ class RecoleccionEnPuertoTests(BaseReporteAutomatico):
         self.assertEqual(self.reporte().recoleccion, 'tercero')
 
 
-class CoordinadorDelChoferTests(BaseReporteAutomatico):
-    """Para esto existe la columna COORDINADOR en el catalogo de Choferes."""
+class CoordinadorDeLaUnidadTests(BaseReporteAutomatico):
+    """El coordinador sale de la UNIDAD del viaje (Catalogos > Tractos), no del
+    operador (usuario, 2026-12-03)."""
 
-    def test_el_coordinador_sale_del_chofer_del_viaje(self):
-        self.chofer('JUAN PEREZ', coordinador='ANA LOPEZ')
-        m = self.maniobra(asignacion_operador_status='JUAN PEREZ')
+    def test_el_coordinador_sale_de_la_unidad_del_viaje(self):
+        self.unidad('93-AF-2K', 'ANA LOPEZ')
+        m = self.maniobra(asignacion_operador_status='JUAN PEREZ', unidad='93-AF-2K')
 
         self.poner_folio(m.id)
 
         self.assertEqual(self.reporte().coordinador, 'ANA LOPEZ')
 
-    def test_un_chofer_sin_coordinador_deja_el_campo_vacio(self):
-        self.chofer('JUAN PEREZ', coordinador=None)
-        m = self.maniobra(asignacion_operador_status='JUAN PEREZ')
+    def test_no_depende_del_operador(self):
+        """El chofer que tenia coordinador ya no cuenta: manda la unidad."""
+        self.chofer('JUAN PEREZ')
+        self.unidad('93-AF-2K', 'ANA LOPEZ')
+        m = self.maniobra(asignacion_operador_status='JUAN PEREZ', unidad='93-AF-2K')
+        self.poner_folio(m.id)
+        self.assertEqual(self.reporte().coordinador, 'ANA LOPEZ')
+
+    def test_una_unidad_sin_coordinador_deja_el_campo_vacio(self):
+        self.unidad('93-AF-2K', None)
+        m = self.maniobra(unidad='93-AF-2K')
         self.poner_folio(m.id)
         self.assertEqual(self.reporte().coordinador, '')
 
-    def test_un_operador_que_no_esta_en_el_catalogo_no_revienta(self):
-        """`asignacion_operador_status` admite tambien operadores de tercero,
-        que no estan en `choferes`."""
-        m = self.maniobra(asignacion_operador_status='NO ESTA EN EL CATALOGO')
+    def test_una_unidad_que_no_esta_en_el_catalogo_no_revienta(self):
+        """Las unidades de tercero no estan en `tractos`."""
+        m = self.maniobra(unidad='TERCERO-1')
         self.poner_folio(m.id)
         self.assertEqual(self.reporte().coordinador, '')
 
-    def test_capturar_el_operador_despues_rellena_el_coordinador(self):
-        """El folio suele ponerse antes de saber quien lo llevara."""
-        self.chofer('JUAN PEREZ', coordinador='ANA LOPEZ')
+    def test_capturar_la_unidad_despues_rellena_el_coordinador(self):
+        """El folio suele ponerse antes de saber que unidad lo llevara."""
+        self.unidad('93-AF-2K', 'ANA LOPEZ')
         m = self.maniobra()
         self.poner_folio(m.id)
         self.assertEqual(self.reporte().coordinador, '')
 
-        self.patch(m.id, asignacion_operador_status='JUAN PEREZ')
+        self.patch(m.id, unidad='93-AF-2K')
 
         reporte = self.reporte()
-        self.assertEqual(reporte.operador,    'JUAN PEREZ')
+        self.assertEqual(reporte.unidad,      '93-AF-2K')
         self.assertEqual(reporte.coordinador, 'ANA LOPEZ')
 
     def test_no_pisa_el_coordinador_que_ya_estaba_escrito(self):
-        self.chofer('JUAN PEREZ', coordinador='ANA LOPEZ')
+        self.unidad('93-AF-2K', 'ANA LOPEZ')
         m = self.maniobra()
         self.poner_folio(m.id)
         self.cliente.patch(f'{REPORTES}{self.reporte().id}/',
                            {'coordinador': 'OTRO'}, format='json')
 
-        self.patch(m.id, asignacion_operador_status='JUAN PEREZ')
+        self.patch(m.id, unidad='93-AF-2K')
 
         self.assertEqual(self.reporte().coordinador, 'OTRO')
 
-    def test_cada_folio_lleva_el_coordinador_de_su_operador(self):
+    def test_cada_folio_lleva_el_coordinador_de_su_unidad(self):
         """Un Full repartido puede llevar dos coordinadores distintos."""
-        self.chofer('JUAN PEREZ', coordinador='ANA LOPEZ')
-        self.chofer('LUIS GOMEZ', coordinador='PEDRO RUIZ')
-        m = self.maniobra(asignacion_operador_status='JUAN PEREZ',
-                          operador_2='LUIS GOMEZ')
+        self.unidad('93-AF-2K', 'ANA LOPEZ')
+        self.unidad('52-BG-9A', 'PEDRO RUIZ', no_eco='02')
+        m = self.maniobra(asignacion_operador_status='JUAN PEREZ', unidad='93-AF-2K',
+                          operador_2='LUIS GOMEZ', unidad_2='52-BG-9A')
 
         self.patch(m.id, folio='F-2279', folio_2='R-2280')
 
         self.assertEqual(self.reporte('F-2279').coordinador, 'ANA LOPEZ')
         self.assertEqual(self.reporte('R-2280').coordinador, 'PEDRO RUIZ')
+
+    def test_el_vacio_del_viaje_nace_con_el_coordinador_de_su_unidad(self):
+        self.unidad('93-AF-2K', 'ANA LOPEZ')
+        self.unidad('52-BG-9A', 'PEDRO RUIZ', no_eco='02')
+        m = self.maniobra(tipo_servicio='full', contenedor='CONT1', contenedor_2='CONT2',
+                          asignacion_operador_status='JUAN PEREZ', unidad='93-AF-2K',
+                          operador_2='LUIS GOMEZ', unidad_2='52-BG-9A')
+
+        self.patch(m.id, folio='F-2279', folio_2='R-2280')
+
+        coordinadores = dict(Vacio.objects.values_list('contenedor', 'coordinador'))
+        self.assertEqual(coordinadores, {'CONT1': 'ANA LOPEZ', 'CONT2': 'PEDRO RUIZ'})
 
 
 class PrecargaAlAbrirloAManoTests(BaseReporteAutomatico):
@@ -413,11 +438,11 @@ class PrecargaAlAbrirloAManoTests(BaseReporteAutomatico):
         self.assertEqual(r.status_code, 200, r.data)
         return {f['folio']: f for f in r.data}
 
-    def test_manda_el_coordinador_del_chofer_de_cada_folio(self):
-        self.chofer('JUAN PEREZ', coordinador='ANA LOPEZ')
-        self.chofer('LUIS GOMEZ', coordinador='PEDRO RUIZ')
-        self.maniobra(folio='F-2279', asignacion_operador_status='JUAN PEREZ',
-                      folio_2='R-2280', operador_2='LUIS GOMEZ')
+    def test_manda_el_coordinador_de_la_unidad_de_cada_folio(self):
+        self.unidad('93-AF-2K', 'ANA LOPEZ')
+        self.unidad('52-BG-9A', 'PEDRO RUIZ', no_eco='02')
+        self.maniobra(folio='F-2279', asignacion_operador_status='JUAN PEREZ', unidad='93-AF-2K',
+                      folio_2='R-2280', operador_2='LUIS GOMEZ', unidad_2='52-BG-9A')
 
         folios = self.ofrecidos()
 
@@ -435,8 +460,8 @@ class PrecargaAlAbrirloAManoTests(BaseReporteAutomatico):
         self.assertEqual(folios['F-3000']['recoleccion'], 'tercero')
 
     def test_lo_que_no_se_sabe_viaja_vacio_y_no_a_medias(self):
-        """Sin placas y con un operador que no esta en el catalogo, los dos
-        campos llegan en blanco para elegirlos a mano."""
+        """Sin placas ni unidad del catalogo, los dos campos llegan en blanco
+        para elegirlos a mano."""
         self.maniobra(folio='F-2279', asignacion_operador_status='DE UN TERCERO')
 
         folio = self.ofrecidos()['F-2279']
@@ -447,10 +472,9 @@ class PrecargaAlAbrirloAManoTests(BaseReporteAutomatico):
     def test_un_viaje_de_tercero_tambien_los_trae(self):
         """No abre reporte solo, pero cuando alguien lo abre a mano el modal
         tiene que precargar igual."""
-        self.tracto_propio('93-AF-2K')
-        self.chofer('JUAN PEREZ', coordinador='ANA LOPEZ')
+        self.unidad('93-AF-2K', 'ANA LOPEZ')
         self.maniobra(folio='F-2279', transportista='BSH', tercero='tercero',
-                      placas_pis='93-AF-2K',
+                      placas_pis='93-AF-2K', unidad='93-AF-2K',
                       asignacion_operador_status='JUAN PEREZ')
 
         folio = self.ofrecidos()['F-2279']
@@ -475,16 +499,16 @@ class PrecargaAlAbrirloAManoTests(BaseReporteAutomatico):
         self.assertEqual(self.ofrecidos()['F-2279']['fecha_ruta_inicio'], '')
 
     def test_una_sola_consulta_para_todos_los_coordinadores(self):
-        """El selector ofrece hasta 50 folios: resolver el chofer folio a folio
+        """El selector ofrece hasta 50 folios: resolver la unidad folio a folio
         seria una consulta por fila cada vez que se abre el desplegable."""
         for numero in range(1, 21):
-            self.chofer('CHOFER %s' % numero, coordinador='COORD %s' % numero)
+            self.unidad('UN-%03d' % numero, 'COORD %s' % numero, no_eco=str(numero))
             self.maniobra(folio='F-%s' % numero, placas_pis='ZZ-99-XX',
-                          asignacion_operador_status='CHOFER %s' % numero)
+                          unidad='UN-%03d' % numero)
 
-        # Tres y solo tres, suban los folios a los que suban: las maniobras, el
-        # catalogo de tractos y el de choferes, cada uno de una tacada.
-        with self.assertNumQueries(3, using='standard'):
+        # Dos y solo dos, suban los folios a los que suban: las maniobras y el
+        # catalogo de tractos (que ya trae el coordinador), cada uno de una tacada.
+        with self.assertNumQueries(2, using='standard'):
             self.cliente.get(self.FOLIOS)
 
 
@@ -656,8 +680,8 @@ class SigueALaManiobraTests(BaseReporteAutomatico):
     reporte (usuario, 2026-11-20)."""
 
     def test_cambiar_operador_y_unidades_en_la_maniobra_llega_al_reporte(self):
-        self.chofer('JUAN PEREZ', coordinador='ANA LOPEZ')
-        self.chofer('LUIS GOMEZ', coordinador='PEDRO RUIZ')
+        self.unidad('T-01', 'ANA LOPEZ')
+        self.unidad('T-02', 'PEDRO RUIZ', no_eco='02')
         m = self.maniobra(asignacion_operador_status='JUAN PEREZ', unidad='T-01',
                           remolque='R-01', destino='GDL')
         self.poner_folio(m.id)

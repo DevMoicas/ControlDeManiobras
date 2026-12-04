@@ -99,3 +99,31 @@ class BuscarFoliosTests(TestCase):
         Maniobra.objects.create(solicita='P', folio='A-2261')
 
         self.assertEqual(self.folios(buscar='a-2261'), ['A-2261'])
+
+    def test_el_ultimo_folio_asignado_sale_arriba(self):
+        # La maniobra mas VIEJA recibe hoy su folio: sale primero, no la ultima
+        # creada. Un Full ordena cada folio por su propia fecha, y los folios sin
+        # fecha (previos a la 0093) van al final en el orden de siempre.
+        from datetime import timedelta
+        from django.utils import timezone
+        from api.views import _marcar_asignacion_folios
+        hoy = timezone.now()
+        vieja = Maniobra.objects.create(solicita='P', folio='T-2413')
+        Maniobra.objects.create(solicita='P', folio='T-0002',
+                                folio_asignado_en=hoy - timedelta(days=2))
+        Maniobra.objects.create(solicita='P', folio='T-0003', folio_2='T-0004',
+                                folio_asignado_en=hoy - timedelta(days=3),
+                                folio_2_asignado_en=hoy - timedelta(days=1))
+        Maniobra.objects.create(solicita='P', folio='T-0005')
+        _marcar_asignacion_folios(vieja, {})
+
+        self.assertEqual(self.folios(),
+                         ['T-2413', 'T-0004', 'T-0002', 'T-0003', 'T-0005'])
+
+    def test_marcar_solo_toca_el_folio_que_cambia(self):
+        from api.views import _marcar_asignacion_folios
+        m = Maniobra.objects.create(solicita='P', folio='A', folio_2='B')
+        _marcar_asignacion_folios(m, {'folio': 'A', 'folio_2': 'X'})
+        m.refresh_from_db()
+        self.assertIsNone(m.folio_asignado_en)
+        self.assertIsNotNone(m.folio_2_asignado_en)

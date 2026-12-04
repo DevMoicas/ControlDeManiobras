@@ -14,6 +14,12 @@ class Tracto(models.Model):
     anio = models.IntegerField()
     placas = models.CharField(max_length=255, unique=True, validators=[MinLengthValidator(6)])
     tipo = models.CharField(max_length=255)
+    # Coordinador que lleva esta unidad (usuario, 2026-12-03: antes iba en el
+    # chofer; cada coordinador tiene sus unidades sea cual sea el operador). Por
+    # NOMBRE, como Vacio.coordinador y ReporteViaje.coordinador. De aqui lo
+    # toman el reporte de viaje y los vacios que nacen al asignar el folio
+    # (_coordinador_de_la_unidad en views.py). Columna real en la 0094.
+    coordinador = models.CharField(max_length=255, null=True, blank=True)
     tag = models.CharField(max_length=100, null=True, blank=True)  # en pantalla, "TAG PASE"
     # TAG ANAM: la fecha de EXPEDICION; vale un año y avisa 30 dias antes de
     # vencer (usuario, 2026-10-30). Justo detras de `tag`: es el orden de la tabla.
@@ -76,16 +82,9 @@ class Chofer(models.Model):
     rfc = models.CharField(max_length=13, unique=True, null=True, blank=True, validators=[MinLengthValidator(13)])
     licencia = models.CharField(max_length=255, unique=True, null=True, blank=True)
     fecha_vencimiento_licencia = models.DateField(null=True, blank=True)
-    # Coordinador que lleva a este chofer. Se guarda el NOMBRE y no una FK, igual
-    # que Vacio.coordinador y ReporteViaje.coordinador: `choferes` es
-    # managed=False y todas las referencias a personas de estas tablas ya son por
-    # texto. De aqui sale el coordinador del reporte de viaje que se abre solo al
-    # asignar el folio (_crear_reportes_del_folio en views.py).
-    #
-    # Va detras de fecha_vencimiento_licencia a proposito: la tabla de Catalogos
-    # pinta las columnas en el orden en que el serializer las devuelve, que es el
-    # del modelo. Columna real en la migracion 0066 (tabla managed=False).
-    coordinador = models.CharField(max_length=255, null=True, blank=True)
+    # El coordinador ya no va en el chofer sino en la unidad (Tracto.coordinador,
+    # usuario 2026-12-03). La columna choferes.coordinador sigue en la base con
+    # lo que tenia, pero el modelo ya no la lee (0094, solo estado).
 
     def __str__(self):
         return self.nombre
@@ -203,6 +202,11 @@ class Maniobra(models.Model):
     # "folio / ccp", así que cada operador necesita el suyo o la carta porte del
     # segundo saldría con el CCP del primero.
     ccp_2 = models.CharField(max_length=100, null=True, blank=True)
+    # Cuándo se asignó cada folio (migración 0093). Ordena el selector de folios:
+    # el último asignado, arriba. Los pone _marcar_asignacion_folios (views.py)
+    # cuando el folio pasa a uno nuevo; editable=False → read_only en la API.
+    folio_asignado_en = models.DateTimeField(null=True, blank=True, editable=False)
+    folio_2_asignado_en = models.DateTimeField(null=True, blank=True, editable=False)
 
     # Una maniobra puede tener hasta 2 status a la vez. Se guardan en este mismo
     # campo separados por coma, SIEMPRE en orden de prioridad descendente:
