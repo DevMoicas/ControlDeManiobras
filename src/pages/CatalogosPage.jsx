@@ -374,17 +374,18 @@ export default function NoEcoPage() {
     }
   };
 
-  // El coordinador del chofer se asigna desde la propia celda, como el Con Cita
-  // del patio: es un dato suelto que se cambia a menudo y abrir el modal de
-  // edición para un desplegable sobra. Optimista, y se revierte si el PATCH falla.
-  const asignarCoordinador = async (chofer, nombre) => {
-    const previo = chofer.coordinador ?? "";
-    setData((prev) => prev.map((c) => (c.id === chofer.id ? { ...c, coordinador: nombre } : c)));
+  // El coordinador de la unidad (Tractos; antes iba en el chofer, usuario
+  // 2026-12-03) se asigna desde la propia celda, como el Con Cita del patio: es
+  // un dato suelto que se cambia a menudo y abrir el modal de edición para un
+  // desplegable sobra. Optimista, y se revierte si el PATCH falla.
+  const asignarCoordinador = async (tracto, nombre) => {
+    const previo = tracto.coordinador ?? "";
+    setData((prev) => prev.map((t) => (t.id === tracto.id ? { ...t, coordinador: nombre } : t)));
     try {
-      await apiClient.patch(`/choferes/${chofer.id}/`, { coordinador: nombre });
+      await apiClient.patch(`/tractos/${tracto.id}/`, { coordinador: nombre });
     } catch (error) {
       console.error("Error:", error);
-      setData((prev) => prev.map((c) => (c.id === chofer.id ? { ...c, coordinador: previo } : c)));
+      setData((prev) => prev.map((t) => (t.id === tracto.id ? { ...t, coordinador: previo } : t)));
       alerta({ tipo: "error", msg: "No se pudo asignar el coordinador." });
     }
   };
