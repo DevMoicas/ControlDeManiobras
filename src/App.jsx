@@ -1,9 +1,10 @@
-import { useState, useCallback, useEffect } from 'react';
-import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
+import { useState, useCallback, useEffect, useRef } from 'react';
+import { Routes, Route, useLocation } from 'react-router-dom';
 import './App.css';
 import { useAuthContext } from './context/AuthContext';
 import { useInactivityTimer } from './hooks/useInactivityTimer';
 import InactivityModal from './components/InactivityModal/InactivityModal';
+import { useSalida } from './components/Salida/Salida';
 import logoFraba from './pages/Logo Fraba.png';
 import ProtectedRoute from './components/ProtectedRoute/ProtectedRoute';
 import { apiClient } from './api/apiClient';
@@ -123,8 +124,8 @@ function Home() {
 
 function AppRoutes() {
   const location = useLocation();
-  const navigate = useNavigate();
-  const { user, logout, isAdmin } = useAuthContext();
+  const salir = useSalida();
+  const { user, isAdmin } = useAuthContext();
 
   // Folios solo para admin con cargo Sistemas (usuario, 2026-10-14); Finanzas
   // para admin y cargos de Finanzas. Lo decide el backend: hasta que conteste
@@ -162,6 +163,30 @@ function AppRoutes() {
     window.scrollTo(0, 0);
   }, [location.pathname]);
 
+  // Entrada de cada página (usuario, 2026-12-03). Sin salida: la página vieja se
+  // va al instante y no retrasa la navegación. Visible a propósito (la primera
+  // versión, 8 px en 220 ms, el usuario no la notaba): sube 24 px y el fundido
+  // va algo detrás del movimiento para que el deslizamiento se lea. WAAPI sobre
+  // el contenedor y no `key`: no se vuelve a montar nada. Sin fill: al terminar
+  // no queda transform que afecte a los position: fixed/sticky de dentro.
+  // Movimiento reducido: solo fundido.
+  const paginaRef = useRef(null);
+  useEffect(() => {
+    const el = paginaRef.current;
+    if (!el?.animate) return;
+    const reducir = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.animate(
+      reducir
+        ? [{ opacity: 0 }, { opacity: 1 }]
+        : [
+            { opacity: 0, transform: 'translateY(24px)' },
+            { opacity: 1, offset: 0.55 },
+            { opacity: 1, transform: 'translateY(0)' },
+          ],
+      { duration: reducir ? 250 : 380, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' },
+    );
+  }, [location.pathname]);
+
   // ── Aviso de inactividad ────────────────────────────────────────────────────
   const [showWarnModal, setShowWarnModal] = useState(false);
 
@@ -171,11 +196,12 @@ function AppRoutes() {
   // Aceptar: si el usuario se marchaba, la pantalla decía "expirada" pero la
   // sesión no lo estaba. No se espera al logout para no dejar al usuario dentro
   // si la red va lenta; limpia los tokens igual, falle o no la petición.
+  // salir() hace ese mismo logout + navegación, con el telón de cierre de
+  // sesión (components/Salida). En una pestaña de fondo lo hace al instante.
   const handleExpire = useCallback(() => {
     setShowWarnModal(false);
-    logout();
-    navigate('/', { replace: true, state: { sesionCaducada: true } });
-  }, [logout, navigate]);
+    salir('inactividad', { sesionCaducada: true });
+  }, [salir]);
 
   // Timer activo solo con sesión iniciada
   const { confirmarAviso } = useInactivityTimer({
@@ -198,7 +224,7 @@ function AppRoutes() {
 
       <div className="app-contenido">
       {/* Contenido principal — crece para llenar el espacio disponible */}
-      <div style={{ flex: 1, position: 'relative', paddingBottom: '40px' }}>
+      <div ref={paginaRef} style={{ flex: 1, position: 'relative', paddingBottom: '40px' }}>
 
         <Routes>
           <Route path="/" element={<Home />} />

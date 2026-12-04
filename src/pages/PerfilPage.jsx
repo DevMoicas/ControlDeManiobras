@@ -1,11 +1,11 @@
 // src/pages/PerfilPage.jsx
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { useAuthContext } from "../context/AuthContext";
 import { apiClient } from "../api/apiClient";
 import { User } from "lucide-react";
 import { useAlerta } from "../components/Alertas/Alertas";
 import { useConfirmacion } from "../components/Confirmacion/Confirmacion";
+import { useSalida } from "../components/Salida/Salida";
 import "./PerfilPage.css";
 
 const fmtFecha = (iso) => {
@@ -15,10 +15,11 @@ const fmtFecha = (iso) => {
 };
 
 export default function PerfilPage() {
-  const { user, logout } = useAuthContext();
+  const { user } = useAuthContext();
   const alerta = useAlerta();
   const preguntar = useConfirmacion();
-  const navigate = useNavigate();
+  // salir(): logout + ir al login, con el telón de cierre de sesión.
+  const salir = useSalida();
 
   const [equipos, setEquipos]   = useState([]);
   const [revocando, setRevocando] = useState(null);   // id en curso
@@ -33,10 +34,7 @@ export default function PerfilPage() {
     return () => { vivo = false; };
   }, []);
 
-  const handleLogout = () => {
-    logout();
-    navigate("/");
-  };
+  const handleLogout = () => salir();
 
   const revocar = async (id) => {
     // Revocar cierra TODAS las sesiones del usuario, esta incluida (decisión 13).
@@ -53,8 +51,7 @@ export default function PerfilPage() {
       // El servidor ya invalidó los refresh: lo honesto es salir al login en vez
       // de seguir con un token que morirá en un rato (decisión 17). El diálogo de
       // confirmación ya avisó qué pasaría, así que no hace falta más aviso.
-      logout();
-      navigate("/");
+      salir();
     } catch {
       setRevocando(null);
       alerta({ tipo: "error", msg: "No se pudo revocar el equipo. Intenta de nuevo." });

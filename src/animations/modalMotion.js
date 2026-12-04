@@ -24,6 +24,26 @@ export const contentMotion = {
 // donde vive la pila) y sale deslizándose hacia el borde izquierdo — se lee como
 // "archivado", no como "desaparecido". La salida es corta a propósito: nunca
 // estorba a la siguiente.
+// Cierre de sesión (2026-12-03): un telón navy baja sobre la app, la sesión se
+// cierra debajo y el telón sigue bajando hasta descubrir el login. Curva de
+// cajón (iOS) porque es una hoja de pantalla completa. `transform` en texto y
+// no `y`: con motion 12 es lo que va por GPU mientras se monta el login.
+// `suave` es la variante de movimiento reducido: solo opacidad.
+const CURVA_CAJON = [0.32, 0.72, 0, 1];
+export const SALIDA_ENTRA_MS = 420;
+export const salidaMotion = {
+  telon: {
+    initial: { transform: "translateY(-100%)" },
+    animate: { transform: "translateY(0%)", transition: { duration: SALIDA_ENTRA_MS / 1000, ease: CURVA_CAJON } },
+    exit: { transform: "translateY(100%)", transition: { duration: 0.48, ease: CURVA_CAJON } },
+  },
+  suave: {
+    initial: { opacity: 0 },
+    animate: { opacity: 1, transition: { duration: 0.2, ease: "easeOut" } },
+    exit: { opacity: 0, transition: { duration: 0.25, ease: "easeOut" } },
+  },
+};
+
 export const alertaMotion = {
   initial: { opacity: 0, y: -16, scale: 0.98 },
   animate: { opacity: 1, y: 0, scale: 1 },

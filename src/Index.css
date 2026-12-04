@@ -24,20 +24,20 @@ body:has(.modal-overlay, .cpm-overlay, .bsm-overlay, .im-overlay, .ml-overlay, .
   to   { opacity: 1; transform: translateY(0); }
 }
 
-/* Login — yard board: franja de patio + LED de estado */
-@keyframes lane-sweep {
-  0%   { transform: translateX(-120%); }
-  100% { transform: translateX(120%); }
+/* Login con los colores del Diseño opcional 1: selección y campos autollenados
+   en teal. El autollenado lleva un anillo (no solo color) sin mover el layout. */
+.login ::selection { background: #d9f2ef; color: #102a43; }
+.login-campo:is(:autofill, :-webkit-autofill) {
+  border-color: #087e8b;
+  box-shadow: inset 0 0 0 1px #087e8b;
 }
-.lane-stripe { animation: lane-sweep 6s linear infinite; }
-
-@keyframes status-blink {
-  0%, 70%   { opacity: 1; }
-  85%, 100% { opacity: 0.25; }
+.login-campo:is(:autofill, :-webkit-autofill):focus {
+  box-shadow: inset 0 0 0 1px #087e8b, 0 0 0 4px rgb(90 204 199 / 0.35);
 }
-.status-led { animation: status-blink 2s ease-in-out infinite; }
-
+/* Entrada del login al cargar o refrescar: título y luego tarjeta (200 ms después). */
+.login-entra { animation: login-entra 900ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+@keyframes login-entra { from { opacity: 0; transform: translateY(24px); } }
 @media (prefers-reduced-motion: reduce) {
-  .lane-stripe { animation: none; transform: translateX(0); }
-  .status-led  { animation: none; }
+  .login-entra { animation-name: login-aparece; }
+  @keyframes login-aparece { from { opacity: 0; } }
 }

@@ -9,6 +9,7 @@ import ProtectedRoute from './components/ProtectedRoute/ProtectedRoute';
 import { AuthProvider } from './context/AuthContext';
 import { AlertasProvider } from './components/Alertas/Alertas';
 import { ConfirmacionProvider } from './components/Confirmacion/Confirmacion';
+import { SalidaProvider } from './components/Salida/Salida';
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(
@@ -22,6 +23,9 @@ root.render(
             la app, login incluido. */}
         <AlertasProvider>
         <ConfirmacionProvider>
+        {/* Telón de cierre de sesión: encima de las rutas para seguir en
+            pantalla mientras la app se desmonta y el login se monta. */}
+        <SalidaProvider>
         <Routes>
           <Route path="/" element={<LoginPage />} />
           {/* Toda la app cuelga de /home/*, así que este guardián es la única
@@ -37,6 +41,7 @@ root.render(
           {/* Cualquier otra URL inventada tampoco es una vía de entrada. */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </SalidaProvider>
         </ConfirmacionProvider>
         </AlertasProvider>
        </AuthProvider>
