@@ -60,9 +60,9 @@
     "semantic_hash": "c88bb0eeb2da5fd5a2c62ef9d8eae02c"
   },
   "src/Login/Login.jsx": {
-    "mtime": 1784832233.4887812,
-    "ast_hash": "96693fca6ac8f4671560013745a8f222",
-    "semantic_hash": "96693fca6ac8f4671560013745a8f222"
+    "mtime": 1796324307.1134782,
+    "ast_hash": "7460fc765cae3b978539de6664fe7d19",
+    "semantic_hash": ""
   },
   "src/ReportWebVitals.js": {
     "mtime": 1776527843.1480625,
@@ -120,9 +120,9 @@
     "semantic_hash": "71af3a2223db1b59886219397d63bf60"
   },
   "src/components/RemolqueSelector/RemolqueSelector.jsx": {
-    "mtime": 1787249324.7771592,
-    "ast_hash": "f5ee3efe47a752c6b1199cc376716c49",
-    "semantic_hash": "f5ee3efe47a752c6b1199cc376716c49"
+    "mtime": 1795621418.4805822,
+    "ast_hash": "dbf89aacd1f4cb4ca47e28f469a14288",
+    "semantic_hash": ""
   },
   "src/components/SearchBar/SearchBar.jsx": {
     "mtime": 1787845716.080967,
@@ -200,9 +200,9 @@
     "semantic_hash": "444f18c8a89c5565b63191f7ba73cd52"
   },
   "src/pages/CatalogosPage.jsx": {
-    "mtime": 1793403629.4291654,
-    "ast_hash": "cd8275becc76afdc8f90eb26b25c43a3",
-    "semantic_hash": "cd8275becc76afdc8f90eb26b25c43a3"
+    "mtime": 1796328786.347686,
+    "ast_hash": "733fc71bdad3eba756c44266c4dbf999",
+    "semantic_hash": ""
   },
   "src/pages/DocumentosViajePage.jsx": {
     "mtime": 1785180164.2059069,
@@ -210,8 +210,8 @@
     "semantic_hash": "b9d7576bcf20557bf906cb902f4e3f70"
   },
   "src/pages/GastosPage.jsx": {
-    "mtime": 1794609296.9139538,
-    "ast_hash": "e8ba65bd2c69572c7093597ad314b26f",
+    "mtime": 1795717385.5073535,
+    "ast_hash": "04c353bad667a7853f04c726e23cf33e",
     "semantic_hash": ""
   },
   "src/pages/ManiobrasPage.jsx": {
@@ -220,9 +220,9 @@
     "semantic_hash": "b6db0fc143ff6988279762cd31b259a2"
   },
   "src/pages/PerfilPage.jsx": {
-    "mtime": 1786469446.788279,
-    "ast_hash": "9a869e1a896eb19c3b1c8772d77bcc30",
-    "semantic_hash": "9a869e1a896eb19c3b1c8772d77bcc30"
+    "mtime": 1796320096.8028774,
+    "ast_hash": "1c4568aa91671b58837c380220afb874",
+    "semantic_hash": ""
   },
   "src/pages/VaciosPage.jsx": {
     "mtime": 1791827026.0664418,
@@ -265,8 +265,8 @@
     "semantic_hash": "25d54923411d0dbee5d487891e2b96d5"
   },
   "src/App.jsx": {
-    "mtime": 1795134636.1808941,
-    "ast_hash": "0485bd49dc09d33497968f2b11056ae0",
+    "mtime": 1796320288.4823675,
+    "ast_hash": "fde57c5d3d0cf1f7df301d3fe26b300a",
     "semantic_hash": ""
   },
   "src/Login/mfa.mjs": {
@@ -280,9 +280,9 @@
     "semantic_hash": "193b6c33686061b5954afffef97219c4"
   },
   "src/animations/modalMotion.js": {
-    "mtime": 1786469881.2183087,
-    "ast_hash": "d615cfd359298bff669fb22d36bc293f",
-    "semantic_hash": "d615cfd359298bff669fb22d36bc293f"
+    "mtime": 1796320081.144442,
+    "ast_hash": "2f86af3ddb16faae2e035770c27abd84",
+    "semantic_hash": ""
   },
   "src/api/catalogCache.js": {
     "mtime": 1783721582.0197566,
@@ -365,8 +365,8 @@
     "semantic_hash": "cb080f83cb0570197101dd2774168f9d"
   },
   "src/components/Dashboards/Dashboards.jsx": {
-    "mtime": 1795486630.0552766,
-    "ast_hash": "4b462911a4bd2127522a9bacde8e1055",
+    "mtime": 1795718395.609274,
+    "ast_hash": "12784a59a5f7448f6edbf65bf058e9fa",
     "semantic_hash": ""
   },
   "src/components/DocumentoCelda/DocumentoCelda.jsx": {
@@ -410,8 +410,8 @@
     "semantic_hash": "7fa8c272a82250467f0bd1e5c1a653de"
   },
   "src/components/Seguimientos/Seguimientos.jsx": {
-    "mtime": 1795125600.925362,
-    "ast_hash": "4148fb901f37c75b57110339dc0cbf6f",
+    "mtime": 1795621557.0446296,
+    "ast_hash": "b658b907de27cfa88b13da9515d28828",
     "semantic_hash": ""
   },
   "src/components/TerceroSelector/TerceroSelector.jsx": {
@@ -495,9 +495,9 @@
     "semantic_hash": "8cc15c377a46e6f2e1a3ce4e5258a5de"
   },
   "src/index.jsx": {
-    "mtime": 1786469367.961404,
-    "ast_hash": "71006ffd472ed8ad4e89be55fc97fe6c",
-    "semantic_hash": "71006ffd472ed8ad4e89be55fc97fe6c"
+    "mtime": 1796320094.9500737,
+    "ast_hash": "ef286b2d5ac344b9d75e6e2bbbb14729",
+    "semantic_hash": ""
   },
   "src/pages/CostosExtraPage.jsx": {
     "mtime": 1793729440.7553163,
@@ -505,9 +505,9 @@
     "semantic_hash": "2305d4b1d16fc344f33994c59af8eddb"
   },
   "src/pages/CuentasPorPagarPage.jsx": {
-    "mtime": 1793729365.7058983,
-    "ast_hash": "914aa01c81d3fb7bc919ac5a96db01eb",
-    "semantic_hash": "914aa01c81d3fb7bc919ac5a96db01eb"
+    "mtime": 1795621503.4287343,
+    "ast_hash": "8acdb6eaa0b2593cbf61d1b12a16b9f0",
+    "semantic_hash": ""
   },
   "src/pages/FacturacionPage.jsx": {
     "mtime": 1795478751.0870004,
@@ -515,9 +515,9 @@
     "semantic_hash": ""
   },
   "src/pages/FinanzasPage.jsx": {
-    "mtime": 1792706575.6713693,
-    "ast_hash": "4372fba3130cfe415ebe8d96d15f128c",
-    "semantic_hash": "4372fba3130cfe415ebe8d96d15f128c"
+    "mtime": 1795621503.4292405,
+    "ast_hash": "800d2ed5a9867f42dca1e4ec7413822d",
+    "semantic_hash": ""
   },
   "src/pages/FoliosPage.jsx": {
     "mtime": 1791995303.455042,
@@ -620,9 +620,9 @@
     "semantic_hash": "fa44fb4735df080b26202fccd87855bf"
   },
   "src/utils/reporteViaje.mjs": {
-    "mtime": 1792166071.519018,
-    "ast_hash": "cd5eebcd34b22346e35ac40e4ad06e85",
-    "semantic_hash": "cd5eebcd34b22346e35ac40e4ad06e85"
+    "mtime": 1796328790.1633432,
+    "ast_hash": "3167006d7e5a5ffada1c5838de955ce2",
+    "semantic_hash": ""
   },
   "src/utils/reporteViaje.test.mjs": {
     "mtime": 1791836161.8942046,
@@ -710,18 +710,88 @@
     "semantic_hash": "a173ac0a2f6ec35d04c0b45fcc9686dd"
   },
   "src/components/BarraLateral/BarraLateral.jsx": {
-    "mtime": 1795120057.5715065,
-    "ast_hash": "13999c2ddc1a91a5c56357fb37fb0dcc",
+    "mtime": 1795627361.3027804,
+    "ast_hash": "bd017a28c8a573f98ff2b30b2b85bd66",
     "semantic_hash": ""
   },
   "src/components/InicioEscena/InicioEscena.jsx": {
-    "mtime": 1795133410.4020886,
-    "ast_hash": "90c1de000ccce5d25d94704f2cd99561",
+    "mtime": 1796329267.481627,
+    "ast_hash": "5f63bdc4118352e3ba40f6bd33bf2c57",
     "semantic_hash": ""
   },
   "PRODUCT.md": {
     "mtime": 1795464030.748354,
     "ast_hash": "5af22c6750d4a21096bc88e9e2b37f96",
+    "semantic_hash": ""
+  },
+  "src/pages/GastosTagPage.jsx": {
+    "mtime": 1795731639.4387891,
+    "ast_hash": "80efd5d0074f0ed93302f9a055c45711",
+    "semantic_hash": ""
+  },
+  "src/pages/MantenimientoPage.jsx": {
+    "mtime": 1795710932.457018,
+    "ast_hash": "796c1773a7b72052311ae9959e9f420e",
+    "semantic_hash": ""
+  },
+  "src/components/Salida/Salida.jsx": {
+    "mtime": 1796320081.4707124,
+    "ast_hash": "760a90080b4821318a92e2e5ea32d45b",
+    "semantic_hash": ""
+  },
+  "src/carrousel-images/19bd-1.jpg": {
+    "mtime": 1796314908.1220343,
+    "ast_hash": "72eafbc2dc585feaec7f0e26a55259b0",
+    "semantic_hash": ""
+  },
+  "src/carrousel-images/19bd-2.jpg": {
+    "mtime": 1796314949.918339,
+    "ast_hash": "b3f93bac8920bd01b705afb48b8a4c43",
+    "semantic_hash": ""
+  },
+  "src/carrousel-images/19bd.jpg": {
+    "mtime": 1796314893.3699615,
+    "ast_hash": "e03fa6a0799ffb4ab53ac00c7ef1a0a9",
+    "semantic_hash": ""
+  },
+  "src/carrousel-images/21-internacional.jpg": {
+    "mtime": 1796315113.352006,
+    "ast_hash": "3f66c4621759c076be484f13c22ba4f8",
+    "semantic_hash": ""
+  },
+  "src/carrousel-images/21ax.jpg": {
+    "mtime": 1796315042.0654688,
+    "ast_hash": "214bffba5f043c93042a8136bf6e4aac",
+    "semantic_hash": ""
+  },
+  "src/carrousel-images/63.jpg": {
+    "mtime": 1796314980.5024025,
+    "ast_hash": "3c57e440cdac8d67ec34b9c4b737481b",
+    "semantic_hash": ""
+  },
+  "src/carrousel-images/64-internacional.jpg": {
+    "mtime": 1796315089.0805392,
+    "ast_hash": "eb37c8f2378ff2900710f5d9a9a04674",
+    "semantic_hash": ""
+  },
+  "src/carrousel-images/frabatron.jpg": {
+    "mtime": 1796314718.9192858,
+    "ast_hash": "72dadb12c8f2dcee4789a0b142ae47f0",
+    "semantic_hash": ""
+  },
+  "src/carrousel-images/internacional.jpg": {
+    "mtime": 1796314844.1454654,
+    "ast_hash": "0e20ad54259998292c9ccf39ecbbbb73",
+    "semantic_hash": ""
+  },
+  "src/carrousel-images/isuzu.jpg": {
+    "mtime": 1796314705.0162232,
+    "ast_hash": "71130418a1ac717485036b7c1ac68e42",
+    "semantic_hash": ""
+  },
+  "src/carrousel-images/religioso.jpg": {
+    "mtime": 1796315161.533892,
+    "ast_hash": "54720781d250ff8fe2f78f73f818f0c3",
     "semantic_hash": ""
   }
 }
