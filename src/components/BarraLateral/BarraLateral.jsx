@@ -4,7 +4,7 @@ import {
   Home, Truck, Route as RouteIcon, Container, CircleDollarSign, Wallet, Hash, FileText,
   ClipboardList, TowerControl, Bitcoin, Receipt, HandCoins, Landmark, ArrowLeftRight,
   History, CirclePlus, Users, Percent, LayoutDashboard, Wrench, Library, ListChecks,
-  UserCircle, ChevronDown, Menu, Coins, Tag, Banknote,
+  UserCircle, ChevronDown, Menu, Coins, Tag, Banknote, ScrollText,
 } from 'lucide-react';
 import './BarraLateral.css';
 
@@ -52,6 +52,7 @@ function arbol({ verFolios, verFinanzas, isAdmin }) {
     { label: 'Mantenimiento', icon: Wrench, to: '/home/mantenimiento' },
     { label: 'Catálogos', icon: Library, to: '/home/catalogos' },
     { label: 'Pendientes', icon: ListChecks, to: '/home/pendientes' },
+    { label: 'Bitácora', icon: ScrollText, to: '/home/bitacora', ver: isAdmin },
   ];
 }
 

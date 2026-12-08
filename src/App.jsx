@@ -27,6 +27,7 @@ import TableroFinanzasPage from './pages/TableroFinanzasPage';
 import EstadosCuentaPage from './pages/EstadosCuentaPage';
 import CompensacionPage from './pages/CompensacionPage';
 import HistorialPagosPage from './pages/HistorialPagosPage';
+import BitacoraPage from './pages/BitacoraPage';
 import CostosExtraPage from './pages/CostosExtraPage';
 import NominaPage from './pages/NominaPage';
 import PendientesPage from './pages/PendientesPage';
@@ -283,6 +284,15 @@ function AppRoutes() {
             element={
               <ProtectedRoute requireAdmin>
                 <AdministracionGastos />
+              </ProtectedRoute>
+            }
+          />
+          {/* Bitácora: quién cambió qué. Solo staff, también en la API (403). */}
+          <Route
+            path="bitacora"
+            element={
+              <ProtectedRoute requireAdmin>
+                <BitacoraPage />
               </ProtectedRoute>
             }
           />
