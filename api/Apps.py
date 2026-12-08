@@ -42,6 +42,11 @@ def _totp_tolerance_por_defecto(sender, instance, **kwargs):
         instance.tolerance = 2
 
 
+def _instalar_bitacora(sender, **kwargs):
+    from .bitacora import instalar
+    instalar(sender, **kwargs)
+
+
 class ApiConfig(AppConfig):
     name = 'api'
 
@@ -49,7 +54,7 @@ class ApiConfig(AppConfig):
         # Se conectan aquí y no a nivel de módulo porque axes tiene que estar ya
         # en el registro de apps para poder importar sus señales.
         from axes.signals import user_locked_out
-        from django.db.models.signals import pre_save
+        from django.db.models.signals import post_migrate, pre_save
         from django_otp.plugins.otp_totp.models import TOTPDevice
 
         user_login_failed.connect(_log_login_fallido, dispatch_uid='api_login_fallido')
@@ -58,6 +63,9 @@ class ApiConfig(AppConfig):
             _totp_tolerance_por_defecto, sender=TOTPDevice,
             dispatch_uid='api_totp_tolerance',
         )
+        # Tras CADA migrate: engancha la bitácora a las tablas que aún no la
+        # tengan, también las que cree una migración futura. Ver api/bitacora.py.
+        post_migrate.connect(_instalar_bitacora, sender=self, dispatch_uid='api_bitacora')
 
         # El fichero es Admin.py (mayúscula), que el autodescubrimiento de Django
         # NO encuentra en Linux (busca admin.py). Sin este import explícito, el

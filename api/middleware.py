@@ -16,6 +16,9 @@
 # 200/min autenticado) y ahora identifica bien al cliente vía api/client_ip.py.
 import jwt
 from django.conf import settings
+from rest_framework_simplejwt.settings import api_settings
+
+from api.bitacora import marcar_usuario
 from api.db_context import set_db_alias
 
 
@@ -41,6 +44,7 @@ class RoleRoutingMiddleware:
         # Siempre van contra 'default' (superuser) para que funcionen correctamente.
         if request.path.startswith('/admin/'):
             set_db_alias('default')
+            marcar_usuario('default', None)  # la bitácora lo apunta como 'bd:<rol>'
             try:
                 response = self.get_response(request)
             finally:
@@ -48,6 +52,7 @@ class RoleRoutingMiddleware:
             return response
 
         alias = 'standard'  # Mínimo privilegio por defecto
+        user_id = None      # para la bitácora; ver api/bitacora.py
 
         auth_header = request.META.get('HTTP_AUTHORIZATION', '')
 
@@ -61,10 +66,12 @@ class RoleRoutingMiddleware:
                 )
                 if payload.get('role') == 'admin':
                     alias = 'default'
+                user_id = payload.get(api_settings.USER_ID_CLAIM)
             except (jwt.InvalidTokenError, jwt.DecodeError, jwt.ExpiredSignatureError):
                 alias = 'standard'  # Token inválido → mínimo privilegio
 
         set_db_alias(alias)
+        marcar_usuario(alias, user_id)
 
         try:
             response = self.get_response(request)

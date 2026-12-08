@@ -3,6 +3,7 @@ from rest_framework.routers import DefaultRouter
 from rest_framework_simplejwt.views import TokenRefreshView, TokenBlacklistView
 
 
+from .bitacora import BitacoraViewSet
 from .casetas_tag import CasetaTagViewSet
 from .dashboards import DashboardViewSet
 from .facturacion import AbonoViewSet, FacturaExcelViewSet, FacturaViewSet, PagoViewSet
@@ -80,6 +81,7 @@ router.register(r'reportes-viaje', ReporteViajeViewSet, basename='reportes-viaje
 router.register(r'torre-control', TorreControlViewSet, basename='torre-control')
 router.register(r'torre-folios', TorreFolioViewSet, basename='torre-folios')
 router.register(r'facturas', FacturaViewSet, basename='facturas')
+router.register(r'bitacora', BitacoraViewSet, basename='bitacora')
 router.register(r'facturas-excel', FacturaExcelViewSet, basename='facturas-excel')
 router.register(r'pagos', PagoViewSet, basename='pagos')
 router.register(r'abonos', AbonoViewSet, basename='abonos')

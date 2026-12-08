@@ -508,7 +508,8 @@ class PrecargaAlAbrirloAManoTests(BaseReporteAutomatico):
 
         # Dos y solo dos, suban los folios a los que suban: las maniobras y el
         # catalogo de tractos (que ya trae el coordinador), cada uno de una tacada.
-        with self.assertNumQueries(2, using='standard'):
+        # Mas la del usuario de la bitacora, una por peticion (api/bitacora.py).
+        with self.assertNumQueries(3, using='standard'):
             self.cliente.get(self.FOLIOS)
 
 

@@ -2228,3 +2228,22 @@ class CasetaTag(models.Model):
 
     def __str__(self):
         return f"{self.unidad} · {self.caseta} · {self.fecha_hora}"
+
+
+class Bitacora(models.Model):
+    """La BITÁCORA (usuario, 2026-12-07): cada alta, cambio y baja de cualquier
+    tabla. La escribe SOLO el trigger de PostgreSQL (ver api/bitacora.py); otro
+    trigger impide editarla o borrarla. `antes`/`despues` son la fila entera,
+    sin columnas secretas ni binarias."""
+    fecha    = models.DateTimeField(db_index=True)
+    usuario  = models.CharField(max_length=150)
+    tabla    = models.CharField(max_length=63)
+    accion   = models.CharField(max_length=6)  # INSERT, UPDATE o DELETE
+    registro = models.CharField(max_length=64, blank=True, default='')
+    antes    = models.JSONField(null=True, blank=True)
+    despues  = models.JSONField(null=True, blank=True)
+
+    class Meta:
+        managed = True
+        ordering = ['-id']
+        indexes = [models.Index(fields=['tabla', 'registro'])]
