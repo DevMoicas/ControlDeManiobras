@@ -20,6 +20,8 @@ const moneda = (v) => (v == null ? "—" :
   Number(v).toLocaleString("es-MX", { style: "currency", currency: "MXN" }));
 const fechaLegible = (iso) => (iso ? String(iso).slice(0, 10).split("-").reverse().join("/") : "");
 const centavos = (v) => Math.round(Number(v || 0) * 100);
+// Con la hora del pago si la tiene (usuario, 2026-12-09).
+const fechaYHora = (p) => (p.hora ? `${fechaLegible(p.fecha)} ${String(p.hora).slice(0, 5)}` : fechaLegible(p.fecha));
 const ESTADOS = [["activa", "Activos"], ["cancelada", "Cancelados"], ["", "Todos"]];
 
 export default function HistorialPagosPage() {
@@ -46,7 +48,7 @@ export default function HistorialPagosPage() {
     if (!await preguntar({
       titulo: "Cancelar pago",
       mensaje: "Se cancelan también todos sus abonos y deja de contar en la cobranza. Las facturas que cubría vuelven a quedar sin cobrar. No se borra.",
-      dato: `${fechaLegible(p.fecha)} · ${p.nombre || "Sin cliente"} · ${moneda(p.monto)}`,
+      dato: `${fechaYHora(p)} · ${p.nombre || "Sin cliente"} · ${moneda(p.monto)}`,
       accion: "Cancelar pago",
       peligro: true,
     })) return;
@@ -92,8 +94,8 @@ export default function HistorialPagosPage() {
   }
 
   const delEstado = (pagos ?? []).filter((p) => !estado || p.estado === estado);
-  // La búsqueda mira lo que se ve en la fila (fecha como dd/mm/aaaa).
-  const visibles = filtrarBusqueda(delEstado.map((p) => ({ ...p, fecha_legible: fechaLegible(p.fecha) })), busqueda);
+  // La búsqueda mira lo que se ve en la fila (fecha como dd/mm/aaaa y su hora).
+  const visibles = filtrarBusqueda(delEstado.map((p) => ({ ...p, fecha_legible: fechaYHora(p) })), busqueda);
   const columnas = acceso.cancelar ? 11 : 10;
   const total = visibles.reduce((n, p) => n + centavos(p.monto), 0) / 100;
 
@@ -101,7 +103,7 @@ export default function HistorialPagosPage() {
     <div className="nomina-container">
       <div className="np-search">
         <SearchBar value={busqueda} onChange={setBusqueda}
-          placeholder="Buscar por cliente, RFC, banco, clave de rastreo o fecha…" />
+          placeholder="Buscar por cliente, RFC, banco, clave de rastreo, fecha u hora…" />
       </div>
 
       <div className="toolbar">
@@ -121,7 +123,7 @@ export default function HistorialPagosPage() {
           <thead>
             <tr>
               <th aria-label="Detalle" />
-              <th>Fecha</th><th>Cliente</th><th>RFC</th><th>Banco</th><th>Clave de rastreo</th>
+              <th>Fecha y hora</th><th>Cliente</th><th>RFC</th><th>Banco</th><th>Clave de rastreo</th>
               <th>Monto</th><th>Aplicado</th><th>Por aplicar</th><th>Estado</th>
               {acceso.cancelar && <th aria-label="Acciones" />}
             </tr>
@@ -136,13 +138,13 @@ export default function HistorialPagosPage() {
                 <tr className={p.estado === "cancelada" ? "cp-cancelado" : undefined}>
                   <td>
                     <button type="button" className="fc-accion" aria-expanded={abierto === p.id}
-                      aria-label={`Facturas abonadas con el pago del ${fechaLegible(p.fecha)}`}
+                      aria-label={`Facturas abonadas con el pago del ${fechaYHora(p)}`}
                       onClick={() => setAbierto(abierto === p.id ? null : p.id)}>
                       {abierto === p.id ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
                       {p.abonos.filter((a) => a.estado === "activa").length}
                     </button>
                   </td>
-                  <td>{fechaLegible(p.fecha)}</td>
+                  <td>{fechaYHora(p)}</td>
                   <td>{p.nombre || "—"}</td>
                   <td>{p.rfc || "—"}</td>
                   <td>{p.banco}</td>

@@ -32,7 +32,9 @@ const motivoNoAbonable = (f) => (f.estado !== "activa" ? "Cancelada" : f.total =
 const mensajeError = (err, otro) => (err.message?.startsWith("HTTP 400")
   ? "Revisa los datos: falta algo o hay un valor no válido." : err.message || otro);
 
-const MANUAL_VACIO = { fecha: null, monto: "", clave_rastreo: "", banco: "", rfc: "" };
+const MANUAL_VACIO = { fecha: null, hora: "", monto: "", clave_rastreo: "", banco: "", rfc: "" };
+// La hora del pago es opcional (usuario, 2026-12-09): del CSV o capturada a mano.
+const fechaYHora = (p) => (p.hora ? `${fechaLegible(p.fecha)} ${String(p.hora).slice(0, 5)}` : fechaLegible(p.fecha));
 
 // La factura abierta y, debajo, las abonadas en esta visita (`historial`):
 // estas no se anuncian al lector de pantalla, solo la abierta.
@@ -113,9 +115,16 @@ export default function CompensacionPage() {
   const [abonos, setAbonos] = useState([]);
   // Las facturas abonadas en esta visita, la última arriba (usuario, 2026-12-09):
   // un historial a la vista para detectar errores al momento. Solo en memoria:
-  // se pierde al salir de la página. [{ factura, abonos }]
+  // se pierde al salir de la página, al cambiar de pago o al completarlo
+  // (cambiarPago). [{ factura, abonos }]
   const [historial, setHistorial] = useState([]);
   const [vuelta, setVuelta] = useState(0);
+  // El resumen de lo abonado es del PAGO en curso (usuario, 2026-12-09): se
+  // borra al cambiar de pago o al completarlo (sale de la lista y se deselecciona).
+  const cambiarPago = (id) => {
+    if (String(id) !== String(pagoId)) setHistorial([]);
+    setPagoId(id);
+  };
   const releerFacturas = () => setVuelta((v) => v + 1);
   const [guardando, setGuardando] = useState(false);
 
@@ -159,8 +168,10 @@ export default function CompensacionPage() {
   }, [abierto, factura, consulta, rfcFiltro, vuelta]);
 
   // ── Pagos: CSV, captura manual y guardado ────────────────────────────────
+  // Por fecha y, dentro del día, por hora (los sin hora al final).
+  const orden = (p) => `${p.fecha} ${p.hora || "99"}`;
   const agregarAlBorrador = (nuevos) => setBorrador((prev) => [...prev, ...nuevos]
-    .sort((a, b) => a.fecha.localeCompare(b.fecha)));
+    .sort((a, b) => orden(a).localeCompare(orden(b))));
 
   const leerCsv = async (e) => {
     const archivo = e.target.files?.[0];
@@ -198,7 +209,7 @@ export default function CompensacionPage() {
     }
     const cliente = clientes.find((c) => c.rfc === manual.rfc);
     agregarAlBorrador([{
-      clave: `manual-${Date.now()}`, fecha: aBackend(manual.fecha), monto: manual.monto,
+      clave: `manual-${Date.now()}`, fecha: aBackend(manual.fecha), hora: manual.hora || null, monto: manual.monto,
       clave_rastreo: manual.clave_rastreo, banco: manual.banco,
       rfc: manual.rfc, nombre: cliente?.nombre ?? "", manual: true,
     }]);
@@ -211,7 +222,7 @@ export default function CompensacionPage() {
       // postAnidado: post() aplana las listas de objetos a [] (sanitizarPayload).
       // Los campos van uno a uno y el backend los valida todos.
       const r = await apiClient.postAnidado("/pagos/guardar/", { pagos: borrador.map((p) => ({
-        fecha: p.fecha, monto: p.monto, clave_rastreo: p.clave_rastreo, banco: p.banco,
+        fecha: p.fecha, hora: p.hora || null, monto: p.monto, clave_rastreo: p.clave_rastreo, banco: p.banco,
         rfc: p.rfc, nombre: p.nombre })) });
       setBorrador([]);
       cargarPorAplicar();
@@ -228,14 +239,14 @@ export default function CompensacionPage() {
     if (!await preguntar({
       titulo: "Cancelar pago",
       mensaje: "Se cancelan también todos sus abonos y deja de contar en la cobranza. Las facturas que cubría vuelven a quedar sin cobrar. No se borra.",
-      dato: `${fechaLegible(p.fecha)} · ${p.nombre || "Sin cliente"} · ${moneda(p.monto)}`,
+      dato: `${fechaYHora(p)} · ${p.nombre || "Sin cliente"} · ${moneda(p.monto)}`,
       accion: "Cancelar pago",
       peligro: true,
     })) return;
     try {
       await apiClient.post(`/pagos/${p.id}/cancelar/`, {});
       alerta({ tipo: "exito", msg: "Pago cancelado." });
-      if (String(p.id) === String(pagoId)) setPagoId("");
+      if (String(p.id) === String(pagoId)) cambiarPago("");
       cargarPorAplicar();
       if (factura) refrescarFactura(factura.id);
     } catch (err) {
@@ -285,7 +296,7 @@ const traerAbonos = (id) => apiClient.get(`/abonos/?factura=${id}`)
     // Sin pago elegido (o de otro cliente): el más viejo del mismo RFC.
     if (!pago || pago.rfc !== f.rfc) {
       const suyo = porAplicar.find((p) => p.rfc && p.rfc === f.rfc);
-      if (suyo) setPagoId(String(suyo.id));
+      if (suyo) cambiarPago(String(suyo.id));
     }
   };
 
@@ -331,7 +342,7 @@ const traerAbonos = (id) => apiClient.get(`/abonos/?factura=${id}`)
       releerFacturas();
       // Un pago ya aplicado entero sale de la lista.
       const lista = await cargarPorAplicar();
-      if (!lista.some((p) => p.id === r.pago.id)) setPagoId("");
+      if (!lista.some((p) => p.id === r.pago.id)) cambiarPago("");
       alerta({ tipo: "exito", msg: r.factura.fecha_cobro ? "Abono registrado. La factura quedó cobrada." : "Abono registrado." });
     } catch (err) {
       alerta({ tipo: "error", msg: mensajeError(err, "No se pudo registrar el abono.") });
@@ -401,6 +412,10 @@ const traerAbonos = (id) => apiClient.get(`/abonos/?factura=${id}`)
                 <CampoFecha selected={manual.fecha} placeholderText="dd/mm/aaaa"
                   onChange={(d) => setManual((m) => ({ ...m, fecha: d }))} />
               </label>
+              <label>Hora del pago
+                <input type="time" value={manual.hora}
+                  onChange={(e) => setManual((m) => ({ ...m, hora: e.target.value }))} />
+              </label>
               <label>Monto del pago
                 <input type="number" min="0.01" step="0.01" inputMode="decimal" value={manual.monto}
                   onChange={(e) => setManual((m) => ({ ...m, monto: e.target.value }))} />
@@ -438,12 +453,12 @@ const traerAbonos = (id) => apiClient.get(`/abonos/?factura=${id}`)
               <div className="table-responsive cp-scroll5">
                 <table className="nomina-table">
                   <thead>
-                    <tr><th>Fecha</th><th>Monto</th><th>Cliente</th><th>Banco</th><th>Clave de rastreo</th><th /></tr>
+                    <tr><th>Fecha y hora</th><th>Monto</th><th>Cliente</th><th>Banco</th><th>Clave de rastreo</th><th /></tr>
                   </thead>
                   <tbody>
                     {borrador.map((p) => (
                       <tr key={p.clave}>
-                        <td>{fechaLegible(p.fecha)}</td>
+                        <td>{fechaYHora(p)}</td>
                         <td className="fc-total">{moneda(p.monto)}</td>
                         <td>
                           {p.nombre || "—"}
@@ -486,14 +501,14 @@ const traerAbonos = (id) => apiClient.get(`/abonos/?factura=${id}`)
               <div className="table-responsive cp-scroll5">
                 <table className="nomina-table">
                   <thead>
-                    <tr><th>#</th><th>Fecha</th><th>Cliente</th><th>Monto</th><th>Por aplicar</th><th>Clave de rastreo</th>
+                    <tr><th>#</th><th>Fecha y hora</th><th>Cliente</th><th>Monto</th><th>Por aplicar</th><th>Clave de rastreo</th>
                       {acceso.cancelar && <th />}</tr>
                   </thead>
                   <tbody>
                     {porAplicar.map((p, i) => (
                       <tr key={p.id} className={String(p.id) === String(pagoId) ? "cp-elegido" : undefined}>
                         <td>{i + 1}</td>
-                        <td>{fechaLegible(p.fecha)}</td>
+                        <td>{fechaYHora(p)}</td>
                         <td>{p.nombre || "—"}</td>
                         <td className="fc-total">{moneda(p.monto)}</td>
                         <td className="fc-total">{moneda(porAplicarDe(p))}</td>
@@ -515,11 +530,11 @@ const traerAbonos = (id) => apiClient.get(`/abonos/?factura=${id}`)
 
           <div className="cp-campos">
             <label className="cp-ancho">Pago
-              <select value={pagoId} disabled={guardando} onChange={(e) => setPagoId(e.target.value)}>
+              <select value={pagoId} disabled={guardando} onChange={(e) => cambiarPago(e.target.value)}>
                 <option value="">Elige el pago…</option>
                 {porAplicar.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {`#${numero(p)} · ${fechaLegible(p.fecha)} · ${p.nombre || "Sin cliente"} · por aplicar ${moneda(porAplicarDe(p))}`}
+                    {`#${numero(p)} · ${fechaYHora(p)} · ${p.nombre || "Sin cliente"} · por aplicar ${moneda(porAplicarDe(p))}`}
                   </option>
                 ))}
               </select>

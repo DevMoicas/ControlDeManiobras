@@ -24,6 +24,7 @@ export const VACIO_VACIO = {
   coordinador: "",
   reprogramado: false,
   fecha_reprogramacion: "",
+  cita_reprogramacion: "",
 };
 
 // filtroStatus: "pendiente" (default) | "entregado" | "reprogramado" | "todos".

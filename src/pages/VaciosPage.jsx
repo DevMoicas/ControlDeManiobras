@@ -90,6 +90,8 @@ const COLUMNAS = [
   // Siempre presente en la cabecera; la celda queda vacía si el vacío no está
   // reprogramado (mismo patrón que `requiereOperador2` en Maniobras).
   { key: "fecha_reprogramacion",      label: "Fecha Reprogramación", isFecha: true, requiereReprogramado: true },
+  // Fecha y hora, como Cita (usuario, 2026-12-09); vacía si no está reprogramado.
+  { key: "cita_reprogramacion",       label: "Cita Reprogramación",  isFechaHora: true, requiereReprogramado: true },
   { key: "status_eir",                label: "Status EIR",        isStatusEir: true },
   { key: "coordinador",               label: "Coordinador",       isCoordinador: true },
   { key: "operador",                  label: "OP del Viaje",      isOperador: true },
