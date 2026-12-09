@@ -59,6 +59,26 @@ export default function HistorialPagosPage() {
     }
   };
 
+  // Un abono a la factura equivocada (usuario, 2026-12-09): el admin cancela
+  // cualquiera; los demás solo los suyos (el servidor dice cuáles en
+  // `puede_cancelar` y lo vuelve a comprobar al cancelar).
+  const cancelarAbono = async (a) => {
+    if (!await preguntar({
+      titulo: "Cancelar abono",
+      mensaje: "La factura vuelve a quedar con esa cantidad pendiente, como si el abono no se hubiera registrado, y el monto vuelve a quedar por aplicar en el pago. No se borra.",
+      dato: `${a.factura} · parcialidad ${a.parcialidad} · ${moneda(a.monto)}`,
+      accion: "Cancelar abono",
+      peligro: true,
+    })) return;
+    try {
+      await apiClient.post(`/abonos/${a.id}/cancelar/`, {});
+      alerta({ tipo: "exito", msg: "Abono cancelado." });
+      cargar();
+    } catch (err) {
+      alerta({ tipo: "error", msg: err.message || "No se pudo cancelar el abono." });
+    }
+  };
+
   if (!acceso) return <div className="nomina-container" />;
   if (!acceso.ver || error) {
     return (
@@ -118,7 +138,7 @@ export default function HistorialPagosPage() {
                     <button type="button" className="fc-accion" aria-expanded={abierto === p.id}
                       aria-label={`Facturas abonadas con el pago del ${fechaLegible(p.fecha)}`}
                       onClick={() => setAbierto(abierto === p.id ? null : p.id)}>
-                      {abierto === p.id ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                      {abierto === p.id ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
                       {p.abonos.filter((a) => a.estado === "activa").length}
                     </button>
                   </td>
@@ -145,6 +165,11 @@ export default function HistorialPagosPage() {
                             <li key={a.id} className={a.estado === "cancelada" ? "cp-cancelado" : undefined}>
                               {a.factura} · {a.nombre || "—"} · parcialidad {a.parcialidad} · {moneda(a.monto)}
                               {a.estado === "cancelada" && " (cancelado)"}
+                              {a.estado === "activa" && a.puede_cancelar && (
+                                <button type="button" className="fc-accion btn-cancelar-app"
+                                  aria-label={`Cancelar abono a ${a.factura}, parcialidad ${a.parcialidad}`}
+                                  onClick={() => cancelarAbono(a)}>Cancelar</button>
+                              )}
                             </li>
                           ))}
                         </ul>

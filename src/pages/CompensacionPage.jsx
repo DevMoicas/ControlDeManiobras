@@ -34,6 +34,58 @@ const mensajeError = (err, otro) => (err.message?.startsWith("HTTP 400")
 
 const MANUAL_VACIO = { fecha: null, monto: "", clave_rastreo: "", banco: "", rfc: "" };
 
+// La factura abierta y, debajo, las abonadas en esta visita (`historial`):
+// estas no se anuncian al lector de pantalla, solo la abierta.
+function ResumenFactura({ titulo, factura, abonos, onCancelar, historial = false }) {
+  const noAbonable = motivoNoAbonable(factura);
+  // El servidor dice cuáles: admin, todos; los demás, solo los que registraron.
+  const conCancelar = abonos.some((a) => a.puede_cancelar);
+  return (
+    <div className="cp-resumen" aria-live={historial ? undefined : "polite"}>
+      <h3>{titulo}</h3>
+      <dl>
+        <div><dt>Folio</dt><dd>{`${factura.serie} ${factura.folio}`}</dd></div>
+        <div><dt>Emisión</dt><dd>{fechaLegible(factura.fecha_emision) || "—"}</dd></div>
+        <div><dt>RFC</dt><dd>{factura.rfc || "—"}</dd></div>
+        <div><dt>Cliente</dt><dd>{factura.nombre || "—"}</dd></div>
+        <div><dt>Total</dt><dd>{moneda(factura.total)}</dd></div>
+        {Number(factura.notas) > 0 && <div><dt>Notas de crédito</dt><dd>{moneda(-factura.notas)}</dd></div>}
+        <div><dt>Abonado</dt><dd>{moneda(factura.abonado)}</dd></div>
+        <div><dt>Saldo pendiente</dt><dd>{moneda(factura.saldo_pendiente)}</dd></div>
+        <div><dt>Estado</dt><dd>{noAbonable
+          || (factura.fecha_cobro ? `Cobrada el ${fechaLegible(factura.fecha_cobro)}` : "Por cobrar")}</dd></div>
+      </dl>
+      {abonos.length > 0 && (
+        <div className="table-responsive">
+          <table className="nomina-table">
+            <thead>
+              <tr><th>Parcialidad</th><th>Fecha del pago</th><th>Abonado</th><th>Banco</th><th>Clave de rastreo</th>
+                {conCancelar && <th />}</tr>
+            </thead>
+            <tbody>
+              {abonos.map((a) => (
+                <tr key={a.id} className={a.estado === "cancelada" ? "cp-cancelado" : undefined}>
+                  <td>{a.parcialidad}</td>
+                  <td>{fechaLegible(a.fecha)}</td>
+                  <td className="fc-total">{moneda(a.monto)}</td>
+                  <td>{a.banco_nombre}</td>
+                  <td>{a.clave_rastreo}</td>
+                  {conCancelar && (
+                    <td>{a.estado !== "activa" ? "Cancelado" : a.puede_cancelar && (
+                      <button type="button" className="fc-accion btn-cancelar-app" onClick={() => onCancelar(a)}
+                          aria-label={`Cancelar abono, parcialidad ${a.parcialidad} de ${factura.serie} ${factura.folio}`}>Cancelar</button>
+                    )}</td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function CompensacionPage() {
   const alerta = useAlerta();
   const preguntar = useConfirmacion();
@@ -59,6 +111,12 @@ export default function CompensacionPage() {
   const [cantidad, setCantidad] = useState("");
   const [parcialidad, setParcialidad] = useState("");
   const [abonos, setAbonos] = useState([]);
+  // Las facturas abonadas en esta visita, la última arriba (usuario, 2026-12-09):
+  // un historial a la vista para detectar errores al momento. Solo en memoria:
+  // se pierde al salir de la página. [{ factura, abonos }]
+  const [historial, setHistorial] = useState([]);
+  const [vuelta, setVuelta] = useState(0);
+  const releerFacturas = () => setVuelta((v) => v + 1);
   const [guardando, setGuardando] = useState(false);
 
   const cargarPorAplicar = () => apiClient.get("/pagos/por-aplicar/")
@@ -82,8 +140,10 @@ export default function CompensacionPage() {
 
   const pago = porAplicar.find((p) => String(p.id) === String(pagoId)) ?? null;
 
-  // Busca en TODAS las facturas; con un pago elegido, solo las de su RFC. Una
-  // respuesta vieja no pisa a la nueva: mismo patrón que FolioSelector.
+  // Busca en las facturas sin liquidar (las liquidadas salen del selector,
+  // usuario 2026-12-09); con un pago elegido, solo las de su RFC. Una respuesta
+  // vieja no pisa a la nueva: mismo patrón que FolioSelector. `vuelta` la repite
+  // cuando alguien (aquí u otra persona) abona o cancela: la lista va al día.
   const rfcFiltro = pago?.rfc ?? "";
   useEffect(() => {
     if (!abierto || factura || (!consulta && !rfcFiltro)) { setResultados([]); return; }
@@ -91,11 +151,12 @@ export default function CompensacionPage() {
     const p = new URLSearchParams();
     if (consulta) p.set("search", consulta);
     if (rfcFiltro) p.set("rfc", rfcFiltro);
+    p.set("pendientes", "1");
     apiClient.get(`/facturas/buscar-compensacion/?${p}`)
       .then((d) => { if (vigente) setResultados(d || []); })
       .catch(() => { if (vigente) setResultados([]); });
     return () => { vigente = false; };
-  }, [abierto, factura, consulta, rfcFiltro]);
+  }, [abierto, factura, consulta, rfcFiltro, vuelta]);
 
   // ── Pagos: CSV, captura manual y guardado ────────────────────────────────
   const agregarAlBorrador = (nuevos) => setBorrador((prev) => [...prev, ...nuevos]
@@ -183,20 +244,34 @@ export default function CompensacionPage() {
   };
 
   // ── Abonos ───────────────────────────────────────────────────────────────
-  const cargarAbonos = (id) => apiClient.get(`/abonos/?factura=${id}`)
-    .then((d) => setAbonos(d || [])).catch(() => setAbonos([]));
+  // La lista viene paginada ({ results }): leída como arreglo, la tabla de abonos
+// (y su Cancelar) nunca salía. ponytail: una factura no llega a 60 abonos.
+const traerAbonos = (id) => apiClient.get(`/abonos/?factura=${id}`)
+    .then((d) => d?.results ?? d ?? []).catch(() => []);
+  const cargarAbonos = (id) => traerAbonos(id).then((lista) => { setAbonos(lista); return lista; });
 
-  const refrescarFactura = (id) => {
-    cargarAbonos(id);
-    apiClient.get(`/facturas/buscar-compensacion/?search=${encodeURIComponent(`${factura.serie} ${factura.folio}`)}`)
-      .then((d) => { const f = (d || []).find((x) => x.id === id); if (f) setFactura(f); })
-      .catch(() => {});
+  // `arriba`: recién abonada, sube al principio. Sin él solo se actualiza si ya estaba.
+  const alHistorial = (f, lista, arriba = false) => setHistorial((prev) => (arriba
+    ? [{ factura: f, abonos: lista }, ...prev.filter((h) => h.factura.id !== f.id)]
+    : prev.map((h) => (h.factura.id === f.id ? { factura: f, abonos: lista } : h))));
+
+  // ponytail: refresca la factura abierta, no las del historial; esas se
+  // actualizan al volver a abonarles o al cancelar un abono desde ellas.
+  const refrescarFactura = async (id) => {
+    const [lista, d] = await Promise.all([
+      cargarAbonos(id),
+      apiClient.get(`/facturas/buscar-compensacion/?search=${encodeURIComponent(`${factura.serie} ${factura.folio}`)}`)
+        .catch(() => []),
+    ]);
+    const f = (d || []).find((x) => x.id === id);
+    if (f) { setFactura(f); alHistorial(f, lista); }
   };
 
   // Lo que guarde otra persona: los pagos por aplicar y, si hay una factura
   // abierta, su saldo y sus abonos. El borrador no se toca: es solo de aquí.
   useAutoRefresco("finanzas", () => {
     cargarPorAplicar();
+    releerFacturas();
     if (factura) refrescarFactura(factura.id);
   }, { query: "de=pago,abono,factura", activo: Boolean(acceso?.ver) });
 
@@ -231,7 +306,7 @@ export default function CompensacionPage() {
 
     // Pasarse se acepta (usuario, 2026-10-22), pero confirmándolo antes.
     const excesos = [
-      centavos(factura.abonado) + centavos(cantidad) > centavos(factura.total)
+      centavos(factura.abonado) + centavos(factura.notas) + centavos(cantidad) > centavos(factura.total)
         && `supera el saldo pendiente de la factura (${moneda(factura.saldo_pendiente)})`,
       centavos(pago.aplicado) + centavos(cantidad) > centavos(pago.monto)
         && `supera lo que queda por aplicar del pago (${moneda(porAplicarDe(pago))})`,
@@ -252,7 +327,8 @@ export default function CompensacionPage() {
       setBusqueda(linea(r.factura));
       setCantidad("");
       setParcialidad(String(r.factura.siguiente_parcialidad));
-      cargarAbonos(r.factura.id);
+      alHistorial(r.factura, await cargarAbonos(r.factura.id), true);
+      releerFacturas();
       // Un pago ya aplicado entero sale de la lista.
       const lista = await cargarPorAplicar();
       if (!lista.some((p) => p.id === r.pago.id)) setPagoId("");
@@ -274,9 +350,15 @@ export default function CompensacionPage() {
     })) return;
     try {
       const r = await apiClient.post(`/abonos/${a.id}/cancelar/`, {});
-      setFactura(r.factura);
-      setParcialidad(String(r.factura.siguiente_parcialidad));
-      cargarAbonos(r.factura.id);
+      const lista = await traerAbonos(r.factura.id);
+      // Puede venir de una factura del historial: la abierta solo cambia si es esa.
+      if (r.factura.id === factura?.id) {
+        setFactura(r.factura);
+        setParcialidad(String(r.factura.siguiente_parcialidad));
+        setAbonos(lista);
+      }
+      alHistorial(r.factura, lista);
+      releerFacturas(); // al cancelar puede volver a quedar con saldo
       cargarPorAplicar();
     } catch (err) {
       alerta({ tipo: "error", msg: err.message || "No se pudo cancelar el abono." });
@@ -481,62 +563,32 @@ export default function CompensacionPage() {
 
           <dl className="cp-mini">
             <div><dt>A abonar</dt><dd>{moneda(cantidad || 0)}</dd></div>
-            <div><dt>Ya abonado</dt><dd>{factura ? moneda(factura.abonado) : "—"}</dd></div>
+            {/* Del PAGO, no de la factura (usuario, 2026-12-09): lo aplicado de ese
+                pago entre todas sus facturas, la otra cara de "Por aplicar". */}
+            <div><dt>Ya abonado{pago && ` del pago #${numero(pago)}`}</dt>
+              <dd>{pago ? moneda(pago.aplicado) : "—"}</dd></div>
             {pago && <div><dt>Por aplicar del pago #{numero(pago)}</dt><dd>{moneda(porAplicarDe(pago))}</dd></div>}
           </dl>
 
           <div className="cp-acciones">
             <button type="button" className="cp-btn btn-cancelar-app" onClick={restablecer} disabled={guardando}>
-              <RotateCcw size={16} /> Restablecer
+              <RotateCcw size={16} aria-hidden="true" /> Restablecer
             </button>
             <button type="button" className="cp-btn primario" onClick={agregar}
               disabled={guardando || !factura || !pago || Boolean(noAbonable)}>
-              <Plus size={16} /> {guardando ? "Guardando…" : "Agregar pago"}
+              <Plus size={16} aria-hidden="true" /> {guardando ? "Guardando…" : "Agregar pago"}
             </button>
           </div>
 
           {factura && (
-            <div className="cp-resumen" aria-live="polite">
-              <h3>Resumen de la factura</h3>
-              <dl>
-                <div><dt>Folio</dt><dd>{`${factura.serie} ${factura.folio}`}</dd></div>
-                <div><dt>Emisión</dt><dd>{fechaLegible(factura.fecha_emision) || "—"}</dd></div>
-                <div><dt>RFC</dt><dd>{factura.rfc || "—"}</dd></div>
-                <div><dt>Cliente</dt><dd>{factura.nombre || "—"}</dd></div>
-                <div><dt>Total</dt><dd>{moneda(factura.total)}</dd></div>
-                <div><dt>Abonado</dt><dd>{moneda(factura.abonado)}</dd></div>
-                <div><dt>Saldo pendiente</dt><dd>{moneda(factura.saldo_pendiente)}</dd></div>
-                <div><dt>Estado</dt><dd>{noAbonable
-                  || (factura.fecha_cobro ? `Cobrada el ${fechaLegible(factura.fecha_cobro)}` : "Por cobrar")}</dd></div>
-              </dl>
-              {abonos.length > 0 && (
-                <div className="table-responsive">
-                  <table className="nomina-table">
-                    <thead>
-                      <tr><th>Parcialidad</th><th>Fecha del pago</th><th>Abonado</th><th>Banco</th><th>Clave de rastreo</th>
-                        {acceso.cancelar && <th />}</tr>
-                    </thead>
-                    <tbody>
-                      {abonos.map((a) => (
-                        <tr key={a.id} className={a.estado === "cancelada" ? "cp-cancelado" : undefined}>
-                          <td>{a.parcialidad}</td>
-                          <td>{fechaLegible(a.fecha)}</td>
-                          <td className="fc-total">{moneda(a.monto)}</td>
-                          <td>{a.banco_nombre}</td>
-                          <td>{a.clave_rastreo}</td>
-                          {acceso.cancelar && (
-                            <td>{a.estado === "activa"
-                              ? <button className="fc-accion btn-cancelar-app" onClick={() => cancelarAbono(a)}>Cancelar</button>
-                              : "Cancelado"}</td>
-                          )}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
+            <ResumenFactura titulo="Resumen de la factura" factura={factura} abonos={abonos}
+              onCancelar={cancelarAbono} />
           )}
+          {historial.filter((h) => h.factura.id !== factura?.id).map((h) => (
+            <ResumenFactura key={h.factura.id} historial
+              titulo={`${h.factura.serie} ${h.factura.folio} · abonada en esta visita`}
+              factura={h.factura} abonos={h.abonos} onCancelar={cancelarAbono} />
+          ))}
         </section>
 
       </div>

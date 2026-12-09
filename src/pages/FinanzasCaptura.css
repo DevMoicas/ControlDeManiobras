@@ -299,3 +299,4 @@
 .nomina-container .cp-detalle ul { margin: 0; padding-left: 20px; }
 .nomina-container li.cp-cancelado { color: var(--text-muted); text-decoration: line-through; }
 .nomina-container .cp-historial td .fc-accion { display: inline-flex; align-items: center; gap: 4px; }
+.nomina-container .cp-detalle li .fc-accion { margin-left: 8px; }

@@ -32,6 +32,7 @@ const COLUMNAS_FACTURACION = [
   { key: "fecha_emision",     label: "Fecha emisión" },
   { key: "vencimiento",       label: "Vence" },
   { key: "total",             label: "Total con IVA" },
+  { key: "notas",             label: "Nota de crédito" },
   { key: "no_identificacion", label: "No. Identificación" },
   { key: "descripcion",       label: "Descripción" },
   { key: "maniobra",          label: "Maniobra" },
@@ -62,6 +63,18 @@ const factura = (f) => (f.serie ? `${f.serie} ${f.folio}` : "Sin No. Factura");
 const traerPagina = (enAuditoria, filtros, page) => apiClient.get(
   `${enAuditoria ? "/facturas-excel/comparacion/" : "/facturas/"}?${new URLSearchParams(conValor({ ...filtros, page }))}`);
 
+// NOTAS DE CRÉDITO (usuario, 2026-12-09): la factura enseña lo que le restan;
+// la nota (serie y folio propios, importes en negativo), a qué factura resta.
+function NotaCredito({ f }) {
+  if (f.tipo === "E") {
+    return f.aplica_a_factura ? <td>Resta a {f.aplica_a_factura}</td> : (
+      <td><span className="fc-pendiente" title="Se aplica sola cuando se suba el XML de la factura que relaciona">
+        Espera el XML de su factura</span></td>
+    );
+  }
+  return <td className="fc-total">{Number(f.notas) > 0 ? moneda(-f.notas) : ""}</td>;
+}
+
 function Maniobra({ f, onSugerir }) {
   // Una factura que cobró varios servicios: se liga a uno y los demás van al lado.
   const otras = f.comparte_con?.length ? (
@@ -69,6 +82,8 @@ function Maniobra({ f, onSugerir }) {
       {" + "}{f.comparte_con.join(", ")}
     </span>
   ) : null;
+  // Una nota no se liga a mano: va con la maniobra de su factura.
+  if (f.tipo === "E" && !f.maniobra) return <span className="fc-pendiente">Va con su factura</span>;
   return f.maniobra ? <>{f.maniobra_folio || `Maniobra ${f.maniobra}`}{otras}</> : (
     <>
       <span className="fc-pendiente" title="Ninguna maniobra tiene este número en su No. Factura">
@@ -336,9 +351,14 @@ export default function FacturacionPage() {
   const cambiarEstado = async (f) => {
     const cancelar = f.estado === "activa";
     if (!await preguntar({
-      titulo: cancelar ? "Cancelar factura" : "Reactivar factura",
+      titulo: f.tipo === "E" ? (cancelar ? "Cancelar nota de crédito" : "Reactivar nota de crédito")
+        : cancelar ? "Cancelar factura" : "Reactivar factura",
       mensaje: enAuditoria
         ? (cancelar ? "Solo cambia el Excel de Auditoría; Facturación no se toca." : "Vuelve a contar en Auditoría.")
+        : f.tipo === "E"
+          ? (cancelar
+            ? `Deja de restar a ${f.aplica_a_factura || "su factura"}: su saldo y las ventas vuelven a subir. No se borra: se puede reactivar.`
+            : `Vuelve a restar a ${f.aplica_a_factura || "su factura"}.`)
         : cancelar
           ? "Dejará de contar en las ventas y en los Ingresos de Gastos. No se borra: se puede reactivar."
           : "Volverá a contar en las ventas y en los Ingresos de Gastos.",
@@ -458,6 +478,10 @@ export default function FacturacionPage() {
               <strong>{resumen.completadas}</strong> {resumen.completadas === 1 ? "factura completada" : "facturas completadas"}
               {resumen.sin_maniobra > 0 && (
                 <>, <strong>{resumen.sin_maniobra}</strong> pendientes de ligar (ninguna maniobra tiene aún ese No. Factura)</>
+              )}
+              {resumen.notas > 0 && (
+                <>, <strong>{resumen.notas}</strong> {resumen.notas === 1 ? "nota de crédito" : "notas de crédito"}
+                  {resumen.notas_en_espera > 0 && ` (${resumen.notas_en_espera} esperan el XML de su factura)`}</>
               )}.
             </p>
           )}
@@ -507,12 +531,13 @@ export default function FacturacionPage() {
                   <td>{fechaLegible(f.fecha_emision)}</td>
                   <Vence f={f} />
                   <td className="fc-total">{moneda(f.total)}</td>
+                  {!enAuditoria && <NotaCredito f={f} />}
                   {!enAuditoria && <td>{f.no_identificacion}</td>}
                   {!enAuditoria && <td className="fc-descripcion">{f.descripcion}</td>}
                   <td><Maniobra f={f} onSugerir={enAuditoria ? null
                     : () => setSugerir({ id: f.id, factura: factura(f) })} /></td>
                   {!enAuditoria && <td className="fc-total">{moneda(f.saldo_pendiente)}</td>}
-                  {!enAuditoria && <td>{f.fecha_cobro ? fechaLegible(f.fecha_cobro) : "Sin cobrar"}</td>}
+                  {!enAuditoria && <td>{f.tipo === "E" ? "—" : f.fecha_cobro ? fechaLegible(f.fecha_cobro) : "Sin cobrar"}</td>}
                   {!enAuditoria && <td>{f.clave_rastreo}</td>}
                   {acceso?.cancelar && (
                     <td>
