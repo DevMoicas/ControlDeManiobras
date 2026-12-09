@@ -467,7 +467,7 @@
       "label": "Reloj()",
       "file_type": "code",
       "source_file": "src/App.jsx",
-      "source_location": "L47",
+      "source_location": "L48",
       "_origin": "ast",
       "id": "src_app_reloj",
       "community": 33,
@@ -477,7 +477,7 @@
       "label": "Home()",
       "file_type": "code",
       "source_file": "src/App.jsx",
-      "source_location": "L63",
+      "source_location": "L64",
       "_origin": "ast",
       "id": "src_app_home",
       "community": 33,
@@ -487,7 +487,7 @@
       "label": "AppRoutes()",
       "file_type": "code",
       "source_file": "src/App.jsx",
-      "source_location": "L125",
+      "source_location": "L126",
       "_origin": "ast",
       "id": "src_app_approutes",
       "community": 14,
@@ -947,7 +947,7 @@
       "label": "visibles()",
       "file_type": "code",
       "source_file": "src/components/BarraLateral/BarraLateral.jsx",
-      "source_location": "L58",
+      "source_location": "L59",
       "_origin": "ast",
       "id": "barralateral_barralateral_visibles",
       "community": 31,
@@ -957,7 +957,7 @@
       "label": "contiene()",
       "file_type": "code",
       "source_file": "src/components/BarraLateral/BarraLateral.jsx",
-      "source_location": "L59",
+      "source_location": "L60",
       "_origin": "ast",
       "id": "barralateral_barralateral_contiene",
       "community": 31,
@@ -967,7 +967,7 @@
       "label": "Grupo()",
       "file_type": "code",
       "source_file": "src/components/BarraLateral/BarraLateral.jsx",
-      "source_location": "L62",
+      "source_location": "L63",
       "_origin": "ast",
       "id": "barralateral_barralateral_grupo",
       "community": 31,
@@ -977,7 +977,7 @@
       "label": "Nodo()",
       "file_type": "code",
       "source_file": "src/components/BarraLateral/BarraLateral.jsx",
-      "source_location": "L91",
+      "source_location": "L92",
       "_origin": "ast",
       "id": "barralateral_barralateral_nodo",
       "community": 31,
@@ -987,7 +987,7 @@
       "label": "BarraLateral()",
       "file_type": "code",
       "source_file": "src/components/BarraLateral/BarraLateral.jsx",
-      "source_location": "L116",
+      "source_location": "L117",
       "_origin": "ast",
       "id": "barralateral_barralateral_barralateral",
       "community": 31,
@@ -1140,7 +1140,7 @@
       "source_location": "L34",
       "_origin": "ast",
       "id": "calendariovacaciones_calendariovacaciones_nombredelmes",
-      "community": 10,
+      "community": 3,
       "norm_label": "nombredelmes()"
     },
     {
@@ -1160,7 +1160,7 @@
       "source_location": "L49",
       "_origin": "ast",
       "id": "calendariovacaciones_calendariovacaciones_calendariovacaciones",
-      "community": 10,
+      "community": 3,
       "norm_label": "calendariovacaciones()"
     },
     {
@@ -1500,7 +1500,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "confirmacion_confirmacion",
-      "community": 41,
+      "community": 4,
       "norm_label": "confirmacion.jsx"
     },
     {
@@ -1510,7 +1510,7 @@
       "source_location": "L13",
       "_origin": "ast",
       "id": "confirmacion_confirmacion_confirmacioncontext",
-      "community": 41,
+      "community": 4,
       "norm_label": "confirmacioncontext"
     },
     {
@@ -1520,7 +1520,7 @@
       "source_location": "L26",
       "_origin": "ast",
       "id": "confirmacion_confirmacion_useconfirmacion",
-      "community": 4,
+      "community": 3,
       "norm_label": "useconfirmacion()"
     },
     {
@@ -1530,7 +1530,7 @@
       "source_location": "L32",
       "_origin": "ast",
       "id": "confirmacion_confirmacion_confirmacionprovider",
-      "community": 41,
+      "community": 14,
       "norm_label": "confirmacionprovider()"
     },
     {
@@ -1540,7 +1540,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "costosextraselector_costosextraselector",
-      "community": 29,
+      "community": 1,
       "norm_label": "costosextraselector.jsx"
     },
     {
@@ -1550,7 +1550,7 @@
       "source_location": "L21",
       "_origin": "ast",
       "id": "costosextraselector_costosextraselector_costosextraselector",
-      "community": 29,
+      "community": 1,
       "norm_label": "costosextraselector()"
     },
     {
@@ -1560,7 +1560,7 @@
       "source_location": "L175",
       "_origin": "ast",
       "id": "costosextraselector_costosextraselector_formatearcosto",
-      "community": 29,
+      "community": 1,
       "norm_label": "formatearcosto()"
     },
     {
@@ -2350,7 +2350,7 @@
       "source_location": "L15",
       "_origin": "ast",
       "id": "filtroslista_filtroslista_convalor",
-      "community": 1,
+      "community": 16,
       "norm_label": "convalor()"
     },
     {
@@ -2370,7 +2370,7 @@
       "source_location": "L26",
       "_origin": "ast",
       "id": "filtroslista_filtroslista_filtroslista",
-      "community": 16,
+      "community": 35,
       "norm_label": "filtroslista()"
     },
     {
@@ -3380,7 +3380,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "vaciostatusselector_vaciostatusselector",
-      "community": 8,
+      "community": 11,
       "norm_label": "vaciostatusselector.jsx"
     },
     {
@@ -3390,7 +3390,7 @@
       "source_location": "L8",
       "_origin": "ast",
       "id": "vaciostatusselector_vaciostatusselector_vacio_statuses",
-      "community": 8,
+      "community": 11,
       "norm_label": "vacio_statuses"
     },
     {
@@ -3400,7 +3400,7 @@
       "source_location": "L14",
       "_origin": "ast",
       "id": "vaciostatusselector_vaciostatusselector_eir_statuses",
-      "community": 8,
+      "community": 11,
       "norm_label": "eir_statuses"
     },
     {
@@ -3410,7 +3410,7 @@
       "source_location": "L20",
       "_origin": "ast",
       "id": "vaciostatusselector_vaciostatusselector_sin_status",
-      "community": 8,
+      "community": 11,
       "norm_label": "sin_status"
     },
     {
@@ -3420,7 +3420,7 @@
       "source_location": "L22",
       "_origin": "ast",
       "id": "vaciostatusselector_vaciostatusselector_estilode",
-      "community": 8,
+      "community": 11,
       "norm_label": "estilode()"
     },
     {
@@ -3430,7 +3430,7 @@
       "source_location": "L27",
       "_origin": "ast",
       "id": "vaciostatusselector_vaciostatusselector_etiquetade",
-      "community": 8,
+      "community": 11,
       "norm_label": "etiquetade()"
     },
     {
@@ -3440,7 +3440,7 @@
       "source_location": "L34",
       "_origin": "ast",
       "id": "vaciostatusselector_vaciostatusselector_vaciostatusselector",
-      "community": 8,
+      "community": 11,
       "norm_label": "vaciostatusselector()"
     },
     {
@@ -3770,7 +3770,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "hooks_useautorefresco",
-      "community": 3,
+      "community": 16,
       "norm_label": "useautorefresco.js"
     },
     {
@@ -3780,7 +3780,7 @@
       "source_location": "L35",
       "_origin": "ast",
       "id": "hooks_useautorefresco_useautorefresco",
-      "community": 3,
+      "community": 16,
       "norm_label": "useautorefresco()"
     },
     {
@@ -3830,7 +3830,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "hooks_usegastos",
-      "community": 2,
+      "community": 16,
       "norm_label": "usegastos.js"
     },
     {
@@ -3840,7 +3840,7 @@
       "source_location": "L8",
       "_origin": "ast",
       "id": "hooks_usegastos_usegastos",
-      "community": 2,
+      "community": 16,
       "norm_label": "usegastos()"
     },
     {
@@ -3880,7 +3880,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "hooks_usemaniobras",
-      "community": 1,
+      "community": 16,
       "norm_label": "usemaniobras.js"
     },
     {
@@ -3890,7 +3890,7 @@
       "source_location": "L10",
       "_origin": "ast",
       "id": "hooks_usemaniobras_status_backend",
-      "community": 1,
+      "community": 16,
       "norm_label": "status_backend"
     },
     {
@@ -3900,7 +3900,7 @@
       "source_location": "L12",
       "_origin": "ast",
       "id": "hooks_usemaniobras_usemaniobras",
-      "community": 1,
+      "community": 16,
       "norm_label": "usemaniobras()"
     },
     {
@@ -3950,7 +3950,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "hooks_usenomina",
-      "community": 2,
+      "community": 16,
       "norm_label": "usenomina.js"
     },
     {
@@ -3960,7 +3960,7 @@
       "source_location": "L21",
       "_origin": "ast",
       "id": "hooks_usenomina_numericos",
-      "community": 2,
+      "community": 16,
       "norm_label": "numericos"
     },
     {
@@ -4070,7 +4070,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "hooks_usevacios",
-      "community": 3,
+      "community": 16,
       "norm_label": "usevacios.js"
     },
     {
@@ -4080,7 +4080,7 @@
       "source_location": "L7",
       "_origin": "ast",
       "id": "hooks_usevacios_vacio_vacio",
-      "community": 3,
+      "community": 16,
       "norm_label": "vacio_vacio"
     },
     {
@@ -4090,7 +4090,7 @@
       "source_location": "L36",
       "_origin": "ast",
       "id": "hooks_usevacios_status_backend",
-      "community": 3,
+      "community": 16,
       "norm_label": "status_backend"
     },
     {
@@ -4100,7 +4100,7 @@
       "source_location": "L37",
       "_origin": "ast",
       "id": "hooks_usevacios_usevacios",
-      "community": 3,
+      "community": 16,
       "norm_label": "usevacios()"
     },
     {
@@ -4184,6 +4184,96 @@
       "norm_label": "administracionnoeco()"
     },
     {
+      "label": "BitacoraPage.jsx",
+      "file_type": "code",
+      "source_file": "src/pages/BitacoraPage.jsx",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "pages_bitacorapage",
+      "community": 35,
+      "norm_label": "bitacorapage.jsx"
+    },
+    {
+      "label": "ACCIONES",
+      "file_type": "code",
+      "source_file": "src/pages/BitacoraPage.jsx",
+      "source_location": "L18",
+      "_origin": "ast",
+      "id": "pages_bitacorapage_acciones",
+      "community": 35,
+      "norm_label": "acciones"
+    },
+    {
+      "label": "fechaHora()",
+      "file_type": "code",
+      "source_file": "src/pages/BitacoraPage.jsx",
+      "source_location": "L21",
+      "_origin": "ast",
+      "id": "pages_bitacorapage_fechahora",
+      "community": 35,
+      "norm_label": "fechahora()"
+    },
+    {
+      "label": "valor()",
+      "file_type": "code",
+      "source_file": "src/pages/BitacoraPage.jsx",
+      "source_location": "L24",
+      "_origin": "ast",
+      "id": "pages_bitacorapage_valor",
+      "community": 35,
+      "norm_label": "valor()"
+    },
+    {
+      "label": "corto()",
+      "file_type": "code",
+      "source_file": "src/pages/BitacoraPage.jsx",
+      "source_location": "L26",
+      "_origin": "ast",
+      "id": "pages_bitacorapage_corto",
+      "community": 35,
+      "norm_label": "corto()"
+    },
+    {
+      "label": "usuario()",
+      "file_type": "code",
+      "source_file": "src/pages/BitacoraPage.jsx",
+      "source_location": "L28",
+      "_origin": "ast",
+      "id": "pages_bitacorapage_usuario",
+      "community": 35,
+      "norm_label": "usuario()"
+    },
+    {
+      "label": "traerPagina()",
+      "file_type": "code",
+      "source_file": "src/pages/BitacoraPage.jsx",
+      "source_location": "L30",
+      "_origin": "ast",
+      "id": "pages_bitacorapage_traerpagina",
+      "community": 16,
+      "norm_label": "traerpagina()"
+    },
+    {
+      "label": "Resumen()",
+      "file_type": "code",
+      "source_file": "src/pages/BitacoraPage.jsx",
+      "source_location": "L33",
+      "_origin": "ast",
+      "id": "pages_bitacorapage_resumen",
+      "community": 35,
+      "norm_label": "resumen()"
+    },
+    {
+      "label": "BitacoraPage()",
+      "file_type": "code",
+      "source_file": "src/pages/BitacoraPage.jsx",
+      "source_location": "L48",
+      "_origin": "ast",
+      "id": "pages_bitacorapage_bitacorapage",
+      "community": 35,
+      "norm_label": "bitacorapage()"
+    },
+    {
       "label": "CatalogosPage.jsx",
       "file_type": "code",
       "source_file": "src/pages/CatalogosPage.jsx",
@@ -4260,7 +4350,7 @@
       "source_location": "L74",
       "_origin": "ast",
       "id": "pages_catalogospage_noecopage",
-      "community": 4,
+      "community": 3,
       "norm_label": "noecopage()"
     },
     {
@@ -4270,7 +4360,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "pages_compensacionpage",
-      "community": 38,
+      "community": 16,
       "norm_label": "compensacionpage.jsx"
     },
     {
@@ -4280,7 +4370,7 @@
       "source_location": "L22",
       "_origin": "ast",
       "id": "pages_compensacionpage_moneda",
-      "community": 38,
+      "community": 16,
       "norm_label": "moneda()"
     },
     {
@@ -4290,7 +4380,7 @@
       "source_location": "L24",
       "_origin": "ast",
       "id": "pages_compensacionpage_fechalegible",
-      "community": 38,
+      "community": 16,
       "norm_label": "fechalegible()"
     },
     {
@@ -4300,7 +4390,7 @@
       "source_location": "L25",
       "_origin": "ast",
       "id": "pages_compensacionpage_centavos",
-      "community": 38,
+      "community": 16,
       "norm_label": "centavos()"
     },
     {
@@ -4310,7 +4400,7 @@
       "source_location": "L26",
       "_origin": "ast",
       "id": "pages_compensacionpage_poraplicarde",
-      "community": 38,
+      "community": 16,
       "norm_label": "poraplicarde()"
     },
     {
@@ -4320,7 +4410,7 @@
       "source_location": "L29",
       "_origin": "ast",
       "id": "pages_compensacionpage_linea",
-      "community": 38,
+      "community": 16,
       "norm_label": "linea()"
     },
     {
@@ -4330,7 +4420,7 @@
       "source_location": "L31",
       "_origin": "ast",
       "id": "pages_compensacionpage_motivonoabonable",
-      "community": 38,
+      "community": 16,
       "norm_label": "motivonoabonable()"
     },
     {
@@ -4340,7 +4430,7 @@
       "source_location": "L32",
       "_origin": "ast",
       "id": "pages_compensacionpage_mensajeerror",
-      "community": 38,
+      "community": 16,
       "norm_label": "mensajeerror()"
     },
     {
@@ -4350,7 +4440,7 @@
       "source_location": "L35",
       "_origin": "ast",
       "id": "pages_compensacionpage_manual_vacio",
-      "community": 38,
+      "community": 16,
       "norm_label": "manual_vacio"
     },
     {
@@ -4360,7 +4450,7 @@
       "source_location": "L37",
       "_origin": "ast",
       "id": "pages_compensacionpage_compensacionpage",
-      "community": 38,
+      "community": 16,
       "norm_label": "compensacionpage()"
     },
     {
@@ -4370,7 +4460,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "pages_costosextrapage",
-      "community": 29,
+      "community": 43,
       "norm_label": "costosextrapage.jsx"
     },
     {
@@ -4380,7 +4470,7 @@
       "source_location": "L19",
       "_origin": "ast",
       "id": "pages_costosextrapage_vacio",
-      "community": 29,
+      "community": 43,
       "norm_label": "vacio"
     },
     {
@@ -4500,7 +4590,7 @@
       "source_location": "L80",
       "_origin": "ast",
       "id": "pages_cuentasporpagarpage_gastosfijos",
-      "community": 3,
+      "community": 16,
       "norm_label": "gastosfijos()"
     },
     {
@@ -4740,7 +4830,7 @@
       "source_location": "L62",
       "_origin": "ast",
       "id": "pages_facturacionpage_traerpagina",
-      "community": 1,
+      "community": 16,
       "norm_label": "traerpagina()"
     },
     {
@@ -4780,7 +4870,7 @@
       "source_location": "L101",
       "_origin": "ast",
       "id": "pages_facturacionpage_sugerencias",
-      "community": 4,
+      "community": 3,
       "norm_label": "sugerencias()"
     },
     {
@@ -5200,7 +5290,7 @@
       "source_location": "L27",
       "_origin": "ast",
       "id": "pages_gastostagpage_gastostagpage",
-      "community": 41,
+      "community": 3,
       "norm_label": "gastostagpage()"
     },
     {
@@ -5550,7 +5640,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "pages_mantenimientopage",
-      "community": 0,
+      "community": 13,
       "norm_label": "mantenimientopage.jsx"
     },
     {
@@ -5560,7 +5650,7 @@
       "source_location": "L25",
       "_origin": "ast",
       "id": "pages_mantenimientopage_fechalegible",
-      "community": 0,
+      "community": 13,
       "norm_label": "fechalegible()"
     },
     {
@@ -5570,7 +5660,7 @@
       "source_location": "L27",
       "_origin": "ast",
       "id": "pages_mantenimientopage_km",
-      "community": 0,
+      "community": 13,
       "norm_label": "km()"
     },
     {
@@ -5580,7 +5670,7 @@
       "source_location": "L28",
       "_origin": "ast",
       "id": "pages_mantenimientopage_moneda",
-      "community": 0,
+      "community": 13,
       "norm_label": "moneda()"
     },
     {
@@ -5590,7 +5680,7 @@
       "source_location": "L30",
       "_origin": "ast",
       "id": "pages_mantenimientopage_metodos",
-      "community": 0,
+      "community": 13,
       "norm_label": "metodos"
     },
     {
@@ -5600,7 +5690,7 @@
       "source_location": "L31",
       "_origin": "ast",
       "id": "pages_mantenimientopage_nombre_metodo",
-      "community": 0,
+      "community": 13,
       "norm_label": "nombre_metodo"
     },
     {
@@ -5610,7 +5700,7 @@
       "source_location": "L34",
       "_origin": "ast",
       "id": "pages_mantenimientopage_texto",
-      "community": 0,
+      "community": 13,
       "norm_label": "texto()"
     },
     {
@@ -5620,7 +5710,7 @@
       "source_location": "L39",
       "_origin": "ast",
       "id": "pages_mantenimientopage_decimal",
-      "community": 0,
+      "community": 13,
       "norm_label": "decimal()"
     },
     {
@@ -5630,7 +5720,7 @@
       "source_location": "L50",
       "_origin": "ast",
       "id": "pages_mantenimientopage_fecha",
-      "community": 0,
+      "community": 13,
       "norm_label": "fecha()"
     },
     {
@@ -5640,7 +5730,7 @@
       "source_location": "L56",
       "_origin": "ast",
       "id": "pages_mantenimientopage_paginas",
-      "community": 0,
+      "community": 13,
       "norm_label": "paginas"
     },
     {
@@ -5650,7 +5740,7 @@
       "source_location": "L106",
       "_origin": "ast",
       "id": "pages_mantenimientopage_registros",
-      "community": 14,
+      "community": 13,
       "norm_label": "registros()"
     },
     {
@@ -5660,7 +5750,7 @@
       "source_location": "L267",
       "_origin": "ast",
       "id": "pages_mantenimientopage_formulario",
-      "community": 0,
+      "community": 13,
       "norm_label": "formulario()"
     },
     {
@@ -5670,7 +5760,7 @@
       "source_location": "L293",
       "_origin": "ast",
       "id": "pages_mantenimientopage_mantenimientopage",
-      "community": 0,
+      "community": 13,
       "norm_label": "mantenimientopage()"
     },
     {
@@ -5680,7 +5770,7 @@
       "source_location": "L297",
       "_origin": "ast",
       "id": "pages_mantenimientopage_gastosmantenimientopage",
-      "community": 0,
+      "community": 13,
       "norm_label": "gastosmantenimientopage()"
     },
     {
@@ -5870,7 +5960,7 @@
       "source_location": "L160",
       "_origin": "ast",
       "id": "pages_pendientespage_pendientespage",
-      "community": 43,
+      "community": 3,
       "norm_label": "pendientespage()"
     },
     {
@@ -6190,7 +6280,7 @@
       "source_location": "L119",
       "_origin": "ast",
       "id": "pages_vaciospage_propspintado",
-      "community": 8,
+      "community": 2,
       "norm_label": "propspintado()"
     },
     {
@@ -6200,7 +6290,7 @@
       "source_location": "L129",
       "_origin": "ast",
       "id": "pages_vaciospage_propsfila",
-      "community": 8,
+      "community": 2,
       "norm_label": "propsfila()"
     },
     {
@@ -6270,7 +6360,7 @@
       "source_location": "L375",
       "_origin": "ast",
       "id": "pages_vaciospage_vaciospage",
-      "community": 3,
+      "community": 1,
       "norm_label": "vaciospage()"
     },
     {
@@ -6710,7 +6800,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "utils_formulasuma",
-      "community": 2,
+      "community": 16,
       "norm_label": "formulasuma.mjs"
     },
     {
@@ -6720,7 +6810,7 @@
       "source_location": "L45",
       "_origin": "ast",
       "id": "utils_formulasuma_evaluarsuma",
-      "community": 2,
+      "community": 16,
       "norm_label": "evaluarsuma()"
     },
     {
@@ -6730,7 +6820,7 @@
       "source_location": "L61",
       "_origin": "ast",
       "id": "utils_formulasuma_campos_con_formula",
-      "community": 2,
+      "community": 16,
       "norm_label": "campos_con_formula"
     },
     {
@@ -6740,7 +6830,7 @@
       "source_location": "L70",
       "_origin": "ast",
       "id": "utils_formulasuma_campos_con_formula_nomina",
-      "community": 2,
+      "community": 16,
       "norm_label": "campos_con_formula_nomina"
     },
     {
@@ -6750,7 +6840,7 @@
       "source_location": "L73",
       "_origin": "ast",
       "id": "utils_formulasuma_essuresultado",
-      "community": 2,
+      "community": 16,
       "norm_label": "essuresultado()"
     },
     {
@@ -6760,7 +6850,7 @@
       "source_location": "L97",
       "_origin": "ast",
       "id": "utils_formulasuma_prepararpayload",
-      "community": 2,
+      "community": 16,
       "norm_label": "prepararpayload()"
     },
     {
@@ -6770,7 +6860,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "utils_formulasuma_test",
-      "community": 2,
+      "community": 16,
       "norm_label": "formulasuma.test.mjs"
     },
     {
@@ -8072,6 +8162,28 @@
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "src/App.jsx",
+      "source_location": "L30",
+      "weight": 1.0,
+      "source": "src_app",
+      "target": "pages_bitacorapage",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "src/App.jsx",
+      "source_location": "L30",
+      "weight": 1.0,
+      "source": "src_app",
+      "target": "pages_bitacorapage_bitacorapage",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "src/App.jsx",
       "source_location": "L11",
       "weight": 1.0,
       "confidence_score": 1.0,
@@ -8624,9 +8736,9 @@
       "source_file": "src/App.jsx",
       "source_location": "L7",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "src_app",
-      "target": "salida_salida",
-      "confidence_score": 1.0
+      "target": "salida_salida"
     },
     {
       "relation": "imports",
@@ -8635,9 +8747,9 @@
       "source_file": "src/App.jsx",
       "source_location": "L7",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "src_app",
-      "target": "salida_salida_usesalida",
-      "confidence_score": 1.0
+      "target": "salida_salida_usesalida"
     },
     {
       "relation": "imports_from",
@@ -8753,9 +8865,9 @@
       "source_file": "src/App.jsx",
       "source_location": "L127",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "src_app_approutes",
-      "target": "salida_salida_usesalida",
-      "confidence_score": 1.0
+      "target": "salida_salida_usesalida"
     },
     {
       "relation": "imports",
@@ -8818,9 +8930,9 @@
       "source_file": "src/Login/Login.jsx",
       "source_location": "L32",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "login_login",
-      "target": "login_login_encuadre",
-      "confidence_score": 1.0
+      "target": "login_login_encuadre"
     },
     {
       "relation": "contains",
@@ -8828,9 +8940,9 @@
       "source_file": "src/Login/Login.jsx",
       "source_location": "L51",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "login_login",
-      "target": "login_login_fotosflota",
-      "confidence_score": 1.0
+      "target": "login_login_fotosflota"
     },
     {
       "relation": "contains",
@@ -8838,9 +8950,9 @@
       "source_file": "src/Login/Login.jsx",
       "source_location": "L36",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "login_login",
-      "target": "login_login_fotostrailers",
-      "confidence_score": 1.0
+      "target": "login_login_fotostrailers"
     },
     {
       "relation": "contains",
@@ -8848,9 +8960,9 @@
       "source_file": "src/Login/Login.jsx",
       "source_location": "L17",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "login_login",
-      "target": "login_login_fuentetitulo",
-      "confidence_score": 1.0
+      "target": "login_login_fuentetitulo"
     },
     {
       "relation": "contains",
@@ -9007,9 +9119,9 @@
       "source_file": "src/animations/modalMotion.js",
       "source_location": "L32",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "animations_modalmotion",
-      "target": "animations_modalmotion_curva_cajon",
-      "confidence_score": 1.0
+      "target": "animations_modalmotion_curva_cajon"
     },
     {
       "relation": "contains",
@@ -9027,9 +9139,9 @@
       "source_file": "src/animations/modalMotion.js",
       "source_location": "L34",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "animations_modalmotion",
-      "target": "animations_modalmotion_salidamotion",
-      "confidence_score": 1.0
+      "target": "animations_modalmotion_salidamotion"
     },
     {
       "relation": "imports_from",
@@ -9203,9 +9315,9 @@
       "source_file": "src/components/Salida/Salida.jsx",
       "source_location": "L16",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "salida_salida",
-      "target": "animations_modalmotion",
-      "confidence_score": 1.0
+      "target": "animations_modalmotion"
     },
     {
       "relation": "imports_from",
@@ -9566,9 +9678,9 @@
       "source_file": "src/components/Salida/Salida.jsx",
       "source_location": "L16",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "salida_salida",
-      "target": "animations_modalmotion_salidamotion",
-      "confidence_score": 1.0
+      "target": "animations_modalmotion_salidamotion"
     },
     {
       "relation": "imports",
@@ -10058,6 +10170,17 @@
       "confidence_score": 1.0,
       "source": "pages_administracionnoeco",
       "target": "api_apiclient"
+    },
+    {
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "src/pages/BitacoraPage.jsx",
+      "source_location": "L3",
+      "weight": 1.0,
+      "source": "pages_bitacorapage",
+      "target": "api_apiclient",
+      "confidence_score": 1.0
     },
     {
       "relation": "imports_from",
@@ -10712,6 +10835,17 @@
       "relation": "imports",
       "context": "import",
       "confidence": "EXTRACTED",
+      "source_file": "src/pages/BitacoraPage.jsx",
+      "source_location": "L3",
+      "weight": 1.0,
+      "source": "pages_bitacorapage",
+      "target": "api_apiclient_apiclient",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
       "source_file": "src/pages/CatalogosPage.jsx",
       "source_location": "L4",
       "weight": 1.0,
@@ -11191,6 +11325,17 @@
       "relation": "imports_from",
       "context": "import",
       "confidence": "EXTRACTED",
+      "source_file": "src/pages/BitacoraPage.jsx",
+      "source_location": "L6",
+      "weight": 1.0,
+      "source": "pages_bitacorapage",
+      "target": "alertas_alertas",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
       "source_file": "src/pages/CatalogosPage.jsx",
       "source_location": "L12",
       "weight": 1.0,
@@ -11460,6 +11605,28 @@
       "source_location": "L14",
       "weight": 1.0,
       "source": "hooks_usemovimientoslocales_usemovimientoslocales",
+      "target": "alertas_alertas_usealerta"
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "src/pages/BitacoraPage.jsx",
+      "source_location": "L6",
+      "weight": 1.0,
+      "source": "pages_bitacorapage",
+      "target": "alertas_alertas_usealerta",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/pages/BitacoraPage.jsx",
+      "source_location": "L49",
+      "weight": 1.0,
+      "source": "pages_bitacorapage_bitacorapage",
       "target": "alertas_alertas_usealerta"
     },
     {
@@ -16420,6 +16587,17 @@
     {
       "relation": "calls",
       "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "src/components/Dashboards/Dashboards.jsx",
+      "source_location": "L44",
+      "weight": 1.0,
+      "source": "dashboards_dashboards_dinerocorto",
+      "target": "pages_bitacorapage_corto"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "src/components/Dashboards/Dashboards.jsx",
       "source_location": "L1082",
@@ -17141,6 +17319,17 @@
       "relation": "imports_from",
       "context": "import",
       "confidence": "EXTRACTED",
+      "source_file": "src/pages/BitacoraPage.jsx",
+      "source_location": "L4",
+      "weight": 1.0,
+      "source": "pages_bitacorapage",
+      "target": "filtroslista_filtroslista",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
       "source_file": "src/pages/CuentasPorPagarPage.jsx",
       "source_location": "L5",
       "weight": 1.0,
@@ -17218,6 +17407,28 @@
       "relation": "imports",
       "context": "import",
       "confidence": "EXTRACTED",
+      "source_file": "src/pages/BitacoraPage.jsx",
+      "source_location": "L4",
+      "weight": 1.0,
+      "source": "pages_bitacorapage",
+      "target": "filtroslista_filtroslista_convalor",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "src/pages/BitacoraPage.jsx",
+      "source_location": "L31",
+      "weight": 1.0,
+      "source": "pages_bitacorapage_traerpagina",
+      "target": "filtroslista_filtroslista_convalor",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
       "source_file": "src/pages/FacturacionPage.jsx",
       "source_location": "L4",
       "weight": 1.0,
@@ -17235,6 +17446,17 @@
       "confidence_score": 1.0,
       "source": "pages_facturacionpage_traerpagina",
       "target": "filtroslista_filtroslista_convalor"
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "src/pages/BitacoraPage.jsx",
+      "source_location": "L4",
+      "weight": 1.0,
+      "source": "pages_bitacorapage",
+      "target": "filtroslista_filtroslista_filtroslista",
+      "confidence_score": 1.0
     },
     {
       "relation": "imports",
@@ -17745,9 +17967,9 @@
       "source_file": "src/components/InicioEscena/InicioEscena.jsx",
       "source_location": "L71",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "inicioescena_inicioescena",
-      "target": "inicioescena_inicioescena_cajaseca",
-      "confidence_score": 1.0
+      "target": "inicioescena_inicioescena_cajaseca"
     },
     {
       "relation": "contains",
@@ -17755,9 +17977,9 @@
       "source_file": "src/components/InicioEscena/InicioEscena.jsx",
       "source_location": "L50",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "inicioescena_inicioescena",
-      "target": "inicioescena_inicioescena_carga",
-      "confidence_score": 1.0
+      "target": "inicioescena_inicioescena_carga"
     },
     {
       "relation": "contains",
@@ -17815,9 +18037,9 @@
       "source_file": "src/components/InicioEscena/InicioEscena.jsx",
       "source_location": "L27",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "inicioescena_inicioescena",
-      "target": "inicioescena_inicioescena_contenedores",
-      "confidence_score": 1.0
+      "target": "inicioescena_inicioescena_contenedores"
     },
     {
       "relation": "contains",
@@ -17825,9 +18047,9 @@
       "source_file": "src/components/InicioEscena/InicioEscena.jsx",
       "source_location": "L272",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "inicioescena_inicioescena",
-      "target": "inicioescena_inicioescena_convoy",
-      "confidence_score": 1.0
+      "target": "inicioescena_inicioescena_convoy"
     },
     {
       "relation": "contains",
@@ -17835,9 +18057,9 @@
       "source_file": "src/components/InicioEscena/InicioEscena.jsx",
       "source_location": "L261",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "inicioescena_inicioescena",
-      "target": "inicioescena_inicioescena_fila",
-      "confidence_score": 1.0
+      "target": "inicioescena_inicioescena_fila"
     },
     {
       "relation": "contains",
@@ -17885,9 +18107,9 @@
       "source_file": "src/components/InicioEscena/InicioEscena.jsx",
       "source_location": "L89",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "inicioescena_inicioescena",
-      "target": "inicioescena_inicioescena_logopuerta",
-      "confidence_score": 1.0
+      "target": "inicioescena_inicioescena_logopuerta"
     },
     {
       "relation": "contains",
@@ -17895,9 +18117,9 @@
       "source_file": "src/components/InicioEscena/InicioEscena.jsx",
       "source_location": "L159",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "inicioescena_inicioescena",
-      "target": "inicioescena_inicioescena_m2",
-      "confidence_score": 1.0
+      "target": "inicioescena_inicioescena_m2"
     },
     {
       "relation": "contains",
@@ -17905,9 +18127,9 @@
       "source_file": "src/components/InicioEscena/InicioEscena.jsx",
       "source_location": "L263",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "inicioescena_inicioescena",
-      "target": "inicioescena_inicioescena_pct",
-      "confidence_score": 1.0
+      "target": "inicioescena_inicioescena_pct"
     },
     {
       "relation": "contains",
@@ -17915,9 +18137,9 @@
       "source_file": "src/components/InicioEscena/InicioEscena.jsx",
       "source_location": "L17",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "inicioescena_inicioescena",
-      "target": "inicioescena_inicioescena_pinturas",
-      "confidence_score": 1.0
+      "target": "inicioescena_inicioescena_pinturas"
     },
     {
       "relation": "contains",
@@ -17925,9 +18147,9 @@
       "source_file": "src/components/InicioEscena/InicioEscena.jsx",
       "source_location": "L38",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "inicioescena_inicioescena",
-      "target": "inicioescena_inicioescena_plataforma",
-      "confidence_score": 1.0
+      "target": "inicioescena_inicioescena_plataforma"
     },
     {
       "relation": "contains",
@@ -17945,9 +18167,9 @@
       "source_file": "src/components/InicioEscena/InicioEscena.jsx",
       "source_location": "L133",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "inicioescena_inicioescena",
-      "target": "inicioescena_inicioescena_rabon",
-      "confidence_score": 1.0
+      "target": "inicioescena_inicioescena_rabon"
     },
     {
       "relation": "contains",
@@ -17955,9 +18177,9 @@
       "source_file": "src/components/InicioEscena/InicioEscena.jsx",
       "source_location": "L94",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "inicioescena_inicioescena",
-      "target": "inicioescena_inicioescena_tracto",
-      "confidence_score": 1.0
+      "target": "inicioescena_inicioescena_tracto"
     },
     {
       "relation": "contains",
@@ -17965,9 +18187,9 @@
       "source_file": "src/components/InicioEscena/InicioEscena.jsx",
       "source_location": "L203",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "inicioescena_inicioescena",
-      "target": "inicioescena_inicioescena_tracto_ejes",
-      "confidence_score": 1.0
+      "target": "inicioescena_inicioescena_tracto_ejes"
     },
     {
       "relation": "contains",
@@ -17985,9 +18207,9 @@
       "source_file": "src/components/InicioEscena/InicioEscena.jsx",
       "source_location": "L179",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "inicioescena_inicioescena",
-      "target": "inicioescena_inicioescena_unidad",
-      "confidence_score": 1.0
+      "target": "inicioescena_inicioescena_unidad"
     },
     {
       "relation": "contains",
@@ -17995,9 +18217,9 @@
       "source_file": "src/components/InicioEscena/InicioEscena.jsx",
       "source_location": "L206",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "inicioescena_inicioescena",
-      "target": "inicioescena_inicioescena_unidades",
-      "confidence_score": 1.0
+      "target": "inicioescena_inicioescena_unidades"
     },
     {
       "relation": "calls",
@@ -18907,9 +19129,9 @@
       "source_file": "src/pages/PerfilPage.jsx",
       "source_location": "L8",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "pages_perfilpage",
-      "target": "salida_salida",
-      "confidence_score": 1.0
+      "target": "salida_salida"
     },
     {
       "relation": "imports_from",
@@ -18918,9 +19140,9 @@
       "source_file": "src/components/Salida/Salida.jsx",
       "source_location": "L15",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "salida_salida",
-      "target": "context_authcontext",
-      "confidence_score": 1.0
+      "target": "context_authcontext"
     },
     {
       "relation": "imports",
@@ -18929,9 +19151,9 @@
       "source_file": "src/components/Salida/Salida.jsx",
       "source_location": "L15",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "salida_salida",
-      "target": "context_authcontext_useauthcontext",
-      "confidence_score": 1.0
+      "target": "context_authcontext_useauthcontext"
     },
     {
       "relation": "contains",
@@ -18939,9 +19161,9 @@
       "source_file": "src/components/Salida/Salida.jsx",
       "source_location": "L25",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "salida_salida",
-      "target": "salida_salida_salidacontext",
-      "confidence_score": 1.0
+      "target": "salida_salida_salidacontext"
     },
     {
       "relation": "contains",
@@ -18949,9 +19171,9 @@
       "source_file": "src/components/Salida/Salida.jsx",
       "source_location": "L30",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "salida_salida",
-      "target": "salida_salida_salidaprovider",
-      "confidence_score": 1.0
+      "target": "salida_salida_salidaprovider"
     },
     {
       "relation": "contains",
@@ -18959,9 +19181,9 @@
       "source_file": "src/components/Salida/Salida.jsx",
       "source_location": "L20",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "salida_salida",
-      "target": "salida_salida_texto",
-      "confidence_score": 1.0
+      "target": "salida_salida_texto"
     },
     {
       "relation": "contains",
@@ -18969,9 +19191,9 @@
       "source_file": "src/components/Salida/Salida.jsx",
       "source_location": "L28",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "salida_salida",
-      "target": "salida_salida_usesalida",
-      "confidence_score": 1.0
+      "target": "salida_salida_usesalida"
     },
     {
       "relation": "imports_from",
@@ -18980,9 +19202,9 @@
       "source_file": "src/index.jsx",
       "source_location": "L12",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "src_index",
-      "target": "salida_salida",
-      "confidence_score": 1.0
+      "target": "salida_salida"
     },
     {
       "relation": "imports",
@@ -18991,9 +19213,9 @@
       "source_file": "src/pages/PerfilPage.jsx",
       "source_location": "L8",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "pages_perfilpage",
-      "target": "salida_salida_usesalida",
-      "confidence_score": 1.0
+      "target": "salida_salida_usesalida"
     },
     {
       "relation": "calls",
@@ -19024,8 +19246,19 @@
       "source_file": "src/index.jsx",
       "source_location": "L12",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "src_index",
-      "target": "salida_salida_salidaprovider",
+      "target": "salida_salida_salidaprovider"
+    },
+    {
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "src/pages/BitacoraPage.jsx",
+      "source_location": "L5",
+      "weight": 1.0,
+      "source": "pages_bitacorapage",
+      "target": "searchbar_searchbar",
       "confidence_score": 1.0
     },
     {
@@ -19147,6 +19380,17 @@
       "confidence_score": 1.0,
       "source": "searchbar_searchbar",
       "target": "searchbar_searchbar_searchbar"
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "src/pages/BitacoraPage.jsx",
+      "source_location": "L5",
+      "weight": 1.0,
+      "source": "pages_bitacorapage",
+      "target": "searchbar_searchbar_searchbar",
+      "confidence_score": 1.0
     },
     {
       "relation": "imports",
@@ -22196,6 +22440,108 @@
       "confidence_score": 1.0,
       "source": "pages_administracionnoeco",
       "target": "pages_administracionnoeco_administracionnoeco"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "src/pages/BitacoraPage.jsx",
+      "source_location": "L18",
+      "weight": 1.0,
+      "source": "pages_bitacorapage",
+      "target": "pages_bitacorapage_acciones",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "src/pages/BitacoraPage.jsx",
+      "source_location": "L48",
+      "weight": 1.0,
+      "source": "pages_bitacorapage",
+      "target": "pages_bitacorapage_bitacorapage",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "src/pages/BitacoraPage.jsx",
+      "source_location": "L26",
+      "weight": 1.0,
+      "source": "pages_bitacorapage",
+      "target": "pages_bitacorapage_corto",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "src/pages/BitacoraPage.jsx",
+      "source_location": "L21",
+      "weight": 1.0,
+      "source": "pages_bitacorapage",
+      "target": "pages_bitacorapage_fechahora",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "src/pages/BitacoraPage.jsx",
+      "source_location": "L33",
+      "weight": 1.0,
+      "source": "pages_bitacorapage",
+      "target": "pages_bitacorapage_resumen",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "src/pages/BitacoraPage.jsx",
+      "source_location": "L30",
+      "weight": 1.0,
+      "source": "pages_bitacorapage",
+      "target": "pages_bitacorapage_traerpagina",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "src/pages/BitacoraPage.jsx",
+      "source_location": "L28",
+      "weight": 1.0,
+      "source": "pages_bitacorapage",
+      "target": "pages_bitacorapage_usuario",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "src/pages/BitacoraPage.jsx",
+      "source_location": "L24",
+      "weight": 1.0,
+      "source": "pages_bitacorapage",
+      "target": "pages_bitacorapage_valor",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "src/pages/BitacoraPage.jsx",
+      "source_location": "L26",
+      "weight": 1.0,
+      "source": "pages_bitacorapage_corto",
+      "target": "pages_bitacorapage_valor",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "src/pages/BitacoraPage.jsx",
+      "source_location": "L42",
+      "weight": 1.0,
+      "source": "pages_bitacorapage_resumen",
+      "target": "pages_bitacorapage_corto",
+      "confidence_score": 1.0
     },
     {
       "relation": "contains",
@@ -27100,5 +27446,5 @@
     }
   ],
   "hyperedges": [],
-  "built_at_commit": "188e41e9c374d33159d666ad9bd37fe7d2450981"
+  "built_at_commit": "8021cfef42c1fe127be8f897d35a147501831709"
 }

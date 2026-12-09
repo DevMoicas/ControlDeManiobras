@@ -124,7 +124,7 @@ export default function BitacoraPage() {
           placeholder="Buscar por usuario, módulo, factura, folio o cualquier dato del registro…" />
       </div>
 
-      <FiltrosLista endpoint="bitacora" soloFechas filtros={fechas} onChange={setFechas} />
+      <FiltrosLista endpoint="/bitacora/" soloFechas conAnio filtros={fechas} onChange={setFechas} />
 
       <div className="toolbar">
         <div className="fc-filtro" role="group" aria-label="Tipo de movimiento">

@@ -60,8 +60,8 @@
     "semantic_hash": "c88bb0eeb2da5fd5a2c62ef9d8eae02c"
   },
   "src/Login/Login.jsx": {
-    "mtime": 1796324307.1134782,
-    "ast_hash": "7460fc765cae3b978539de6664fe7d19",
+    "mtime": 1796400936.4583478,
+    "ast_hash": "3e5f5907ad70a1c830a1182a45afd00f",
     "semantic_hash": ""
   },
   "src/ReportWebVitals.js": {
@@ -265,8 +265,8 @@
     "semantic_hash": "25d54923411d0dbee5d487891e2b96d5"
   },
   "src/App.jsx": {
-    "mtime": 1796320288.4823675,
-    "ast_hash": "fde57c5d3d0cf1f7df301d3fe26b300a",
+    "mtime": 1796689870.9302871,
+    "ast_hash": "0a45b7ced3b695079f01b512828623d7",
     "semantic_hash": ""
   },
   "src/Login/mfa.mjs": {
@@ -710,8 +710,8 @@
     "semantic_hash": "a173ac0a2f6ec35d04c0b45fcc9686dd"
   },
   "src/components/BarraLateral/BarraLateral.jsx": {
-    "mtime": 1795627361.3027804,
-    "ast_hash": "bd017a28c8a573f98ff2b30b2b85bd66",
+    "mtime": 1796689870.9430895,
+    "ast_hash": "5c017c1cbd1a54ab28bad5947abac792",
     "semantic_hash": ""
   },
   "src/components/InicioEscena/InicioEscena.jsx": {
@@ -792,6 +792,11 @@
   "src/carrousel-images/religioso.jpg": {
     "mtime": 1796315161.533892,
     "ast_hash": "54720781d250ff8fe2f78f73f818f0c3",
+    "semantic_hash": ""
+  },
+  "src/pages/BitacoraPage.jsx": {
+    "mtime": 1796690066.829233,
+    "ast_hash": "ca165756853b6b6170c454871bd2c4a1",
     "semantic_hash": ""
   }
 }

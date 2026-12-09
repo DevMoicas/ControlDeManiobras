@@ -33,9 +33,10 @@ export default function FiltrosLista({ endpoint, filtros, onChange, conCoordinad
   // Desde/Hasta: el rango se aplica solo con LAS DOS fechas, en cualquier
   // orden (usuario, 2026-10-13). Mientras falte una vive aquí y no recarga.
   const [rango, setRango] = useState({ desde: filtros.desde || "", hasta: filtros.hasta || "" });
+  // Con `conAnio` también en soloFechas: los años salen del servidor (Bitácora).
   useEffect(() => {
-    if (!soloFechas) apiClient.get(`${endpoint}opciones/`).then(setOpciones).catch(() => {});
-  }, [endpoint, soloFechas]);
+    if (!soloFechas || conAnio) apiClient.get(`${endpoint}opciones/`).then(setOpciones).catch(() => {});
+  }, [endpoint, soloFechas, conAnio]);
 
   const poner = (campo, valor) => {
     if (!(campo in rango)) return onChange({ ...filtros, [campo]: valor });
@@ -73,7 +74,7 @@ export default function FiltrosLista({ endpoint, filtros, onChange, conCoordinad
     <button type="button" className="db-filtros-boton" aria-expanded={abierto}
             title={abierto ? "Ocultar filtros" : "Mostrar filtros"}
             onClick={() => setAbierto(!abierto)}>
-      <Filter size={16} /> Filtros{activos > 0 && <span className="db-filtros-n">{activos}</span>}
+      <Filter size={16} aria-hidden="true" /> Filtros{activos > 0 && <span className="db-filtros-n">{activos}</span>}
     </button>
   );
   if (!abierto) return boton;
