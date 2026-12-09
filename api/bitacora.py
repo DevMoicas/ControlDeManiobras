@@ -12,7 +12,7 @@ migrar_prod.sh, ni una tabla nueva — `instalar()` corre tras cada `migrate`
   'bd:<rol de la base>'.
 - Lo que NO se copia: columnas secretas (contraseña, clave TOTP, hash del token
   de dispositivo) y binarias (fotos), en cualquier tabla, también las futuras.
-  Ni las tablas de sesiones, tokens JWT, axes y migraciones: son ruido o ya
+  Ni las tablas de sesiones, tokens JWT, axes, MFA (otp_*) y migraciones: son ruido o ya
   son su propio registro.
 - Un UPDATE que solo toca updated_at/updated_by no se apunta: no cambió nada.
 - Solo la ve staff: la API exige is_staff y el rol estándar de la base no
@@ -24,18 +24,22 @@ viejo con el trigger `bitacora_inmutable` desactivado a mano.
 from datetime import datetime, time, timedelta
 
 from django.apps import apps
+from django.contrib.auth import get_user_model
 from django.db import connections
-from django.db.models import TextField, Value
+from django.db.models import Max, Min, Q, TextField, Value
 from django.db.models.functions import Cast, Coalesce, Concat
 from django.utils.text import capfirst
 from rest_framework import mixins, viewsets
+from rest_framework.decorators import action
 from rest_framework.permissions import IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
 
 from .facturacion import ZONA_OPERACION, PaginaDeCien, _TERMINO
 from .models import Bitacora
 
-EXCLUIDAS = ('api\\_bitacora', 'django\\_%', 'token\\_blacklist\\_%', 'axes\\_%')
+# otp_* (usuario, 2026-12-09): cada login con código reescribe el dispositivo
+# TOTP; para quien lee la bitácora es ruido y el login ya va al log de seguridad.
+EXCLUIDAS = ('api\\_bitacora', 'django\\_%', 'token\\_blacklist\\_%', 'axes\\_%', 'otp\\_%')
 SECRETAS = ('password', 'key', 'token', 'token_hash', 'secret', 'session_data')
 RUIDO = ('updated_at', 'updated_by')
 
@@ -78,6 +82,12 @@ CREATE TRIGGER bitacora_inmutable BEFORE UPDATE OR DELETE ON public.api_bitacora
 DO $$
 DECLARE t record;
 BEGIN
+  -- Una tabla que pasó a EXCLUIDAS deja de auditarse también donde ya tenía trigger.
+  FOR t IN SELECT c.relname FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid
+            WHERE g.tgname = 'bitacora' AND c.relname LIKE ANY ({_lista_sql(EXCLUIDAS)})
+  LOOP
+    EXECUTE format('DROP TRIGGER bitacora ON public.%I', t.relname);
+  END LOOP;
   FOR t IN SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
             WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relispartition
               AND c.relname NOT LIKE ALL ({_lista_sql(EXCLUIDAS)})
@@ -214,6 +224,11 @@ class BitacoraViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
             rango = None  # una fecha mal escrita no filtra, como en las demás tablas
         if rango:
             qs = qs.filter(fecha__gte=rango[0], fecha__lt=rango[1])
+        # Año (usuario, 2026-12-09): se suma a los demás, como en Maniobras.
+        anio = p.get('anio') or ''
+        if anio.isdigit() and 2000 <= int(anio) <= 9998:
+            ini = datetime(int(anio), 1, 1, tzinfo=ZONA_OPERACION)
+            qs = qs.filter(fecha__gte=ini, fecha__lt=ini.replace(year=ini.year + 1))
         if p.get('accion') in ACCIONES:
             qs = qs.filter(accion=p['accion'])
         terminos = _TERMINO.findall(p.get('search') or '')
@@ -228,9 +243,31 @@ class BitacoraViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
                 negado = bruto.startswith('-')
                 t = (bruto[1:] if negado else bruto).replace('"', '')
                 if t:
-                    qs = qs.exclude(texto__icontains=t) if negado else qs.filter(texto__icontains=t)
+                    # En pantalla sale el nombre, no el usuario: buscar también por él.
+                    por_nombre = get_user_model().objects.annotate(
+                        n=Concat('first_name', Value(' '), 'last_name')).filter(n__icontains=t)
+                    q = Q(texto__icontains=t) | Q(usuario__in=por_nombre.values('username'))
+                    qs = qs.exclude(q) if negado else qs.filter(q)
         return qs
+
+    @action(detail=False)
+    def opciones(self, request):
+        """GET /api/bitacora/opciones/ — los años del filtro, del primero al actual.
+        Min y max van por el índice de `fecha`: no recorre la tabla."""
+        r = Bitacora.objects.aggregate(primero=Min('fecha'), ultimo=Max('fecha'))
+        if not r['primero']:
+            return Response({'anios': []})
+        a, b = (r[k].astimezone(ZONA_OPERACION).year for k in ('primero', 'ultimo'))
+        return Response({'anios': list(range(b, a - 1, -1))})
 
     def list(self, request, *args, **kwargs):
         pagina = self.paginate_queryset(self.get_queryset())
-        return self.get_paginated_response([describir(b) for b in pagina])
+        filas = [describir(b) for b in pagina]
+        # El trigger guarda el username (no cambia); se muestra el nombre de
+        # auth_user (usuario, 2026-12-09). Sin nombre o ya borrado: el username.
+        nombres = {u: f'{n} {a}'.strip() or u for u, n, a in get_user_model().objects
+                   .filter(username__in={f['usuario'] for f in filas})
+                   .values_list('username', 'first_name', 'last_name')}
+        for f in filas:
+            f['usuario'] = nombres.get(f['usuario'], f['usuario'])
+        return self.get_paginated_response(filas)

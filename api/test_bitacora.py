@@ -54,6 +54,22 @@ class BitacoraTests(TestCase):
         Factura.objects.create(serie='S', folio='2')
         self.assertTrue(self.ultima('api_factura').usuario.startswith('bd:'))
 
+    def test_filtra_por_anio_y_da_los_anios(self):
+        Factura.objects.create(serie='S', folio='7')
+        anio = Bitacora.objects.first().fecha.year
+        cliente = APIClient()
+        cliente.force_authenticate(self.admin)
+        self.assertEqual(cliente.get('/api/bitacora/opciones/').data, {'anios': [anio]})
+        self.assertGreater(cliente.get('/api/bitacora/', {'anio': anio}).data['count'], 0)
+        self.assertEqual(cliente.get('/api/bitacora/', {'anio': anio - 1}).data['count'], 0)
+
+    def test_el_codigo_de_verificacion_no_se_apunta(self):
+        from django_otp.plugins.otp_totp.models import TOTPDevice
+        d = TOTPDevice.objects.create(user=self.admin, name='tel')
+        d.last_t = 59894350
+        d.save()
+        self.assertIsNone(self.ultima('otp_totp_totpdevice'))
+
     def test_no_se_edita_ni_se_borra(self):
         Factura.objects.create(serie='S', folio='3')
         for intento in (lambda: Bitacora.objects.update(usuario='otro'), lambda: Bitacora.objects.all().delete()):
@@ -73,6 +89,15 @@ class BitacoraTests(TestCase):
         self.assertEqual(r.status_code, 200)
         # La cancelación solo cambia `estado` y aun así sale: se busca en la fila entera.
         self.assertEqual([x['accion'] for x in r.data['results']], ['Cambio', 'Alta'])
+
+    def test_muestra_el_nombre_y_busca_por_el(self):
+        self.admin.first_name, self.admin.last_name = 'Diana Shell', 'Martinez'
+        self.admin.save(update_fields=['first_name', 'last_name'])
+        Factura.objects.create(serie='S', folio='1666')
+        cliente = APIClient()
+        cliente.force_authenticate(self.admin)
+        r = cliente.get('/api/bitacora/', {'search': 'Diana 1666'})
+        self.assertEqual([x['usuario'] for x in r.data['results']], ['Diana Shell Martinez'])
 
     def test_el_middleware_pone_al_usuario_del_token_y_lo_quita_sin_token(self):
         visto = []
