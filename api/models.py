@@ -434,6 +434,10 @@ class Vacio(models.Model):
     # Solo tiene sentido con reprogramado=True; la UI oculta el campo si no lo
     # está. NO se borra al desmarcar: es un dato que escribió una persona.
     fecha_reprogramacion = models.DateField(null=True, blank=True)
+    # La cita de la reprogramación (usuario, 2026-12-09): fecha y hora, como
+    # `cita`. Mismas reglas que fecha_reprogramacion: solo se ve reprogramado y
+    # no se borra al desmarcar.
+    cita_reprogramacion = models.DateTimeField(null=True, blank=True)
     operador = models.CharField(max_length=255, null=True, blank=True)
     # Vacíos: transportista del vacío y segundo operador ("Entregó"), que se filtra
     # por ese transportista (mismo patrón que Maniobra). Nullable → las filas
@@ -1351,6 +1355,10 @@ class Pago(models.Model):
     ESTADOS = Factura.ESTADOS
 
     fecha   = models.DateField()
+    # La hora de la transacción (usuario, 2026-12-09): la columna Hora del CSV
+    # o la que se capture a mano. Aparte de `fecha` y opcional: la fecha sigue
+    # mandando en la cobranza semanal y en la fecha de cobro.
+    hora    = models.TimeField(null=True, blank=True)
     monto   = models.DecimalField(max_digits=14, decimal_places=2)
     clave_rastreo = models.CharField(max_length=50, blank=True, default='')
     # Texto: el "Banco Participante" del CSV tal cual, o el nombre elegido de

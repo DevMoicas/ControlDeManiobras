@@ -128,6 +128,16 @@ class FormatoDelCableTests(BaseReprogramado):
         self.assertEqual(respuesta.status_code, 200)
         self.assertIsNone(Vacio.objects.get(id=vid).fecha_reprogramacion)
 
+    def test_cita_de_la_reprogramacion(self):
+        """Fecha y hora, como la cita (usuario, 2026-12-09); vacía llega como null."""
+        vid = self.crear(reprogramado=True).data['id']
+        r = self.cliente.patch(f'/api/vacios/{vid}/',
+                               {'cita_reprogramacion': '2026-12-10T15:30:00-06:00'}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(Vacio.objects.get(id=vid).cita_reprogramacion.isoformat(), '2026-12-10T21:30:00+00:00')
+        self.cliente.patch(f'/api/vacios/{vid}/', {'cita_reprogramacion': None}, format='json')
+        self.assertIsNone(Vacio.objects.get(id=vid).cita_reprogramacion)
+
     def test_la_fecha_sobrevive_a_desmarcar(self):
         """Desmarcar oculta el campo en la UI pero no borra lo que escribió una
         persona; si vuelve a marcarse, la fecha sigue ahí."""

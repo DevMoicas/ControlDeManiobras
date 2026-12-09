@@ -1100,6 +1100,8 @@ def _fila_al_dia(factura):
 # de texto viene entre ' (marca de Excel; a veces solo delante) y rellena de
 # espacios; la fecha es ddmmaaaa ('02102026' = 2 de octubre de 2026). Solo es pago lo que dice ABONO TRANSFERENCIA SPEI: el resto
 # (intereses, cargos) se omite.
+# `hora` es opcional (usuario, 2026-12-09): si el CSV no la trae, el pago entra sin hora.
+COLUMNA_HORA = 'hora'
 COLUMNAS_CSV = {'descripcion': 'descripcion', 'fecha': 'fecha', 'monto': 'importe',
                 'clave_rastreo': 'clave de rastreo', 'banco': 'banco participante',
                 'nombre': 'nombre ordenante', 'rfc': 'rfc ordenante'}
@@ -1108,6 +1110,16 @@ ES_PAGO = 'abono transferencia spei'
 
 def _celda(valor):
     return (valor or '').strip().strip("'").strip()
+
+
+def _hora(texto):
+    """'16:44' o '16:44:05' → time; vacía o ilegible → None (el pago entra sin hora)."""
+    for formato in ('%H:%M', '%H:%M:%S'):
+        try:
+            return datetime.strptime(_celda(texto), formato).time()
+        except ValueError:
+            pass
+    return None
 
 
 def leer_movimientos(contenido):
@@ -1127,6 +1139,8 @@ def leer_movimientos(contenido):
             continue
         v = {k: _celda(fila[cabecera[c]]) if cabecera[c] < len(fila) else ''
              for k, c in COLUMNAS_CSV.items()}
+        i = cabecera.get(COLUMNA_HORA)
+        v['hora'] = _hora(fila[i] if i is not None and i < len(fila) else '')
         if _cabecera(v.pop('descripcion')) != ES_PAGO:
             omitidos += 1
             continue
@@ -1233,7 +1247,7 @@ class PagoSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Pago
-        fields = ['id', 'fecha', 'monto', 'clave_rastreo', 'banco', 'rfc', 'nombre',
+        fields = ['id', 'fecha', 'hora', 'monto', 'clave_rastreo', 'banco', 'rfc', 'nombre',
                   'estado', 'aplicado', 'created_by', 'created_at']
         read_only_fields = ['estado', 'created_by', 'created_at']
 
@@ -1285,7 +1299,8 @@ class PagoViewSet(_SoloFinanzas, mixins.ListModelMixin, mixins.RetrieveModelMixi
         ponytail: sin paginar; cientos de pagos al año. Paginar si crece."""
         qs = (Pago.objects.annotate(aplicado=Coalesce(
                   Sum('abonos__monto', filter=Q(abonos__estado='activa')), Decimal('0')))
-              .prefetch_related('abonos__factura').order_by('-fecha', '-id'))
+              .prefetch_related('abonos__factura')
+              .order_by('-fecha', F('hora').desc(nulls_last=True), '-id'))
         return Response(HistorialPagoSerializer(qs, many=True, context={'request': request}).data)
 
     @action(detail=False, methods=['post'], url_path='leer-csv',
@@ -1335,7 +1350,8 @@ class PagoViewSet(_SoloFinanzas, mixins.ListModelMixin, mixins.RetrieveModelMixi
         qs = (Pago.objects.filter(estado='activa')
               .annotate(aplicado=Coalesce(Sum('abonos__monto', filter=Q(abonos__estado='activa')),
                                           Decimal('0')))
-              .filter(aplicado__lt=F('monto')).order_by('fecha', 'id'))
+              .filter(aplicado__lt=F('monto'))
+              .order_by('fecha', F('hora').asc(nulls_last=True), 'id'))
         return Response(PagoSerializer(qs, many=True).data)
 
     @action(detail=True, methods=['post'])

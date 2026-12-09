@@ -440,6 +440,13 @@ class CsvBancoTests(SimpleTestCase):
                           ('2026-10-06', Decimal('49280.00'), 'BNET01002610070049908658', 'BBVA MEXICO',
                            'TRA2207296K1', 'TRADENAO SA DE CV')])
 
+    def test_la_hora_del_csv_y_sin_ella_tambien_entra(self):
+        pagos, _, _ = leer_movimientos(CSV_BANCO.encode('latin-1'))
+        self.assertEqual(str(pagos[0]['hora']), '16:44:00')
+        # Un CSV sin columna Hora sigue sirviendo: el pago entra sin hora.
+        sin_hora = CSV_BANCO.replace('Hora,', 'Otra,', 1)
+        self.assertEqual([p['hora'] for p in leer_movimientos(sin_hora.encode('latin-1'))[0]], [None, None])
+
     def test_falta_una_columna(self):
         with self.assertRaises(ValueError):
             leer_movimientos(b'Fecha,Importe\n01102026,5\n')
@@ -486,6 +493,16 @@ class CompensacionTests(Base):
         self.assertEqual((tradenao['repetido'], tradenao['cliente_principal'], tradenao['rfc_con_facturas']),
                          (True, None, False))
         self.assertEqual(Pago.objects.count(), 1)
+
+    def test_el_pago_a_mano_guarda_su_hora(self):
+        com = self.usuario('com', cargo='COMERCIAL')
+        base = {'fecha': '2026-10-21', 'monto': '5', 'banco': 'BANAMEX'}
+        r = com.post('/api/pagos/guardar/', {'pagos': [{**base, 'clave_rastreo': 'H1', 'hora': '09:30'},
+                                                       {**base, 'clave_rastreo': 'H2', 'hora': None}]}, format='json')
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual([str(p.hora) for p in Pago.objects.order_by('clave_rastreo')], ['09:30:00', 'None'])
+        # Del mismo día, con hora primero: así sale en la lista de por aplicar.
+        self.assertEqual([p['hora'] for p in com.get('/api/pagos/por-aplicar/').data], ['09:30:00', None])
 
     def test_guardar_salta_las_claves_repetidas(self):
         com = self.usuario('com', cargo='COMERCIAL')
