@@ -292,7 +292,8 @@ def ventas_mensuales(f):
         servicio = servicio_de(m)
         fila['ventas'] += fac.total
         fila['ventas_por_servicio'][servicio] += fac.total
-        if m.pk not in contadas:          # una maniobra con dos facturas es UN servicio
+        # Una nota de crédito resta dinero, no es un servicio más.
+        if fac.tipo == 'I' and m.pk not in contadas:  # una maniobra con dos facturas es UN servicio
             contadas.add(m.pk)
             fila['servicios'] += 1
             fila['servicios_por_servicio'][servicio] += 1
@@ -448,16 +449,16 @@ def cuentas_por_cobrar(f):
     hoy = datetime.now(ZONA_OPERACION).date()
     antiguedad = defaultdict(Decimal)
     fuera = defaultdict(Decimal)
-    for fac in _facturas(f).filter(fecha_cobro__isnull=True):
+    for fac in _facturas(f).filter(tipo='I', fecha_cobro__isnull=True):
         p = principal_de(fac)
         nombre = p.nombre if p else (SIN_CLIENTE if fac.maniobra_id else SIN_LIGAR)
         if f.cliente and nombre != f.cliente:
             continue
         venc = vencimiento(fac)
         if venc is None:
-            fuera[nombre] += fac.total - fac.abonado  # lo pendiente (2026-10-22)
+            fuera[nombre] += fac.total - fac.notas - fac.abonado  # lo pendiente (2026-10-22)
         else:
-            antiguedad[tramo((hoy - venc).days)] += fac.total - fac.abonado
+            antiguedad[tramo((hoy - venc).days)] += fac.total - fac.notas - fac.abonado
     semanas = cobranza_semanal(f.desde, f.hasta)
     if f.cliente:
         # cobranza_semanal no filtra por cliente: un pago no tiene cliente

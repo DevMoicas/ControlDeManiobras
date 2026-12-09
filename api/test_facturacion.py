@@ -498,6 +498,31 @@ class CompensacionTests(Base):
         # Una lista vacía (o aplanada por el cliente) no es "0 guardados".
         self.assertEqual(com.post('/api/pagos/guardar/', {'pagos': []}, format='json').status_code, 400)
 
+    def test_el_selector_no_ofrece_las_liquidadas(self):
+        com = self.usuario('com', cargo='COMERCIAL')
+        pago = self.pagar(com, clave_rastreo='liq1')
+        url = '/api/facturas/buscar-compensacion/'
+        folios = lambda **p: [f['folio'] for f in com.get(url, {'search': self.f.folio, **p}).data]
+        self.assertIn(self.f.folio, folios(pendientes=1))
+        self.abonar(com, pago, str(self.f.total))
+        self.assertNotIn(self.f.folio, folios(pendientes=1))
+        self.assertIn(self.f.folio, folios())  # refrescar la abierta la sigue encontrando
+
+    def test_quien_registro_el_abono_lo_cancela(self):
+        com = self.usuario('com', cargo='COMERCIAL')
+        otro = self.usuario('otro', cargo='COMERCIAL')
+        pago = self.pagar(com, clave_rastreo='mio1')
+        abono = self.abonar(com, pago, '40').data['abono']['id']
+        self.assertEqual([a['puede_cancelar'] for a in com.get(f'/api/abonos/?factura={self.f.id}').data['results']], [True])
+        self.assertEqual([a['puede_cancelar'] for a in otro.get(f'/api/abonos/?factura={self.f.id}').data['results']], [False])
+        # El Historial de pagos enseña el botón con la misma regla.
+        self.assertEqual([a['puede_cancelar'] for a in com.get('/api/pagos/').data[0]['abonos']], [True])
+        self.assertEqual([a['puede_cancelar'] for a in otro.get('/api/pagos/').data[0]['abonos']], [False])
+        self.assertEqual(otro.post(f'/api/abonos/{abono}/cancelar/').status_code, 403)
+        self.assertEqual(com.post(f'/api/abonos/{abono}/cancelar/').status_code, 200)
+        self.f.refresh_from_db()
+        self.assertEqual(self.f.abonado, Decimal('0'))
+
     def test_un_pago_varias_facturas_cobra_al_cubrir_y_cancelar_lo_deshace(self):
         com = self.usuario('com', cargo='COMERCIAL')
         otra = Factura.objects.create(serie='S', folio='2', rfc='RFC1', subtotal=300, total=300)
@@ -516,7 +541,9 @@ class CompensacionTests(Base):
         self.assertEqual((self.f.abonado, str(self.f.fecha_cobro), self.f.clave_rastreo),
                          (Decimal('110'), '2026-10-21', 'ABC9'))
         segundo = Abono.objects.get(factura=self.f, parcialidad=2).id
-        self.assertEqual(com.post(f'/api/abonos/{segundo}/cancelar/').status_code, 403)
+        # Otro de Finanzas no cancela un abono ajeno; un admin, sí.
+        otro = self.usuario('otro', cargo='COMERCIAL')
+        self.assertEqual(otro.post(f'/api/abonos/{segundo}/cancelar/').status_code, 403)
         admin = self.usuario('admin', staff=True)
         self.assertEqual(admin.post(f'/api/abonos/{segundo}/cancelar/').status_code, 200)
         self.f.refresh_from_db()
@@ -821,3 +848,102 @@ class PaginaDeCienTests(Base):
         self.assertEqual(self.folios(URL, orden='factura', empresa='soluciones'), ['11', '10'])
         self.assertEqual(self.folios(URL, orden='factura'),
                          ['11', '10', '2000', '1999', '2002', '1500'])
+
+
+def nota_credito(folio='5', uuid='nc-5', relacionados=('u-1',), relacion='01', total='5220.00'):
+    """Una nota de crédito con la forma de DEV 5 _ FACTURA S 1871.xml: CFDI de
+    egreso con CfdiRelacionados TipoRelacion 01 y el UUID de su factura."""
+    rel = ''.join(f'<cfdi:CfdiRelacionado UUID="{u}"/>' for u in relacionados)
+    xml = ('<?xml version="1.0" encoding="utf-8"?>'
+           '<cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" Version="4.0" '
+           f'Serie="DEV" Folio="{folio}" Fecha="2026-07-30T17:42:00" SubTotal="4500.00" '
+           f'Moneda="MXN" Total="{total}" TipoDeComprobante="E">'
+           f'<cfdi:CfdiRelacionados TipoRelacion="{relacion}">{rel}</cfdi:CfdiRelacionados>'
+           '<cfdi:Receptor Rfc="LPL0607245C2" Nombre="LOGISTICS PLUS"/>'
+           '<cfdi:Conceptos><cfdi:Concepto NoIdentificacion="MOVIMIENTO EN FALSO" '
+           'Descripcion="DESCUENTO DEL 50%" Importe="4500.00"/></cfdi:Conceptos>'
+           '<cfdi:Impuestos TotalImpuestosTrasladados="720.00"/>'
+           '<cfdi:Complemento><tfd:TimbreFiscalDigital '
+           f'xmlns:tfd="http://www.sat.gob.mx/TimbreFiscalDigital" UUID="{uuid}"/>'
+           '</cfdi:Complemento></cfdi:Comprobante>')
+    return SimpleUploadedFile(f'DEV{folio}.xml', xml.encode('utf-8'))
+
+
+class NotasCreditoTests(Base):
+    """Notas de crédito (usuario, 2026-12-09): se registran con su serie y folio
+    y restan su total con IVA a la factura de su CfdiRelacionado."""
+
+    def setUp(self):
+        self.c = self.usuario('com', cargo='COMERCIAL')
+        self.m = Maniobra.objects.create(folio='F-1', no_factura='S 1713', fecha_pis=JULIO)
+        Gasto.objects.create(maniobra=self.m)
+        Factura.objects.create(maniobra=self.m, serie='S', folio='1713', empresa='fraba')
+
+    def factura(self):
+        return Factura.objects.get(tipo='I', folio='1713')
+
+    def test_resta_a_su_factura_y_va_con_su_maniobra(self):
+        self.xml(self.c, cfdi())                       # S 1713, total 50,400
+        r = self.xml(self.c, nota_credito())
+        self.assertEqual((r.status_code, r.data['notas'], r.data['notas_en_espera']), (201, 1, 0), r.data)
+        nota = Factura.objects.get(tipo='E')
+        self.assertEqual((nota.serie, nota.folio, nota.total, nota.iva), ('DEV', '5', Decimal('-5220'), Decimal('-720')))
+        self.assertEqual((nota.aplica_a_id, nota.maniobra_id, nota.empresa), (self.factura().id, self.m.id, 'fraba'))
+        self.assertEqual(self.factura().notas, Decimal('5220'))
+        filas = {f['folio']: f for f in self.c.get(URL).data['results']}
+        self.assertEqual((filas['1713']['saldo_pendiente'], filas['5']['aplica_a_factura']), ('45180.00', 'S 1713'))
+        # Ingresos de la maniobra, netos; y la nota no es una cuenta por cobrar.
+        self.assertEqual(Decimal(Gasto.objects.get(maniobra=self.m).facturado), Decimal('45180'))
+        cxc = self.c.get(f'{URL}cuentas-por-cobrar/').data['facturas']
+        self.assertEqual([(f['folio'], f['saldo']) for f in cxc], [('1713', '45180.00')])
+
+    def test_llega_antes_que_su_factura_y_se_liga_despues(self):
+        r = self.xml(self.c, nota_credito())
+        self.assertEqual((r.data['notas'], r.data['notas_en_espera']), (1, 1))
+        self.assertIsNone(Factura.objects.get(tipo='E').aplica_a_id)
+        self.xml(self.c, cfdi())
+        nota = Factura.objects.get(tipo='E')
+        self.assertEqual((nota.aplica_a_id, nota.maniobra_id), (self.factura().id, self.m.id))
+        self.assertEqual(self.factura().notas, Decimal('5220'))
+
+    def test_cancelarla_deja_de_restar_y_reactivarla_vuelve(self):
+        self.xml(self.c, cfdi())
+        self.xml(self.c, nota_credito())
+        nota = Factura.objects.get(tipo='E')
+        admin = self.usuario('admin', staff=True)
+        admin.post(f'{URL}{nota.id}/cancelar/')
+        self.assertEqual(self.factura().notas, Decimal('0'))
+        admin.post(f'{URL}{nota.id}/reactivar/')
+        self.assertEqual(self.factura().notas, Decimal('5220'))
+
+    def test_con_abonos_cubre_la_factura_y_sale_del_selector(self):
+        self.xml(self.c, cfdi())
+        self.xml(self.c, nota_credito())
+        Pago.objects.create(fecha='2026-08-01', monto='45180', banco='BANAMEX', clave_rastreo='X1')
+        r = self.c.post('/api/abonos/', {'pago': Pago.objects.get().id, 'factura': self.factura().id,
+                                         'monto': '45180', 'parcialidad': 1}, format='json')
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(str(self.factura().fecha_cobro), '2026-08-01')
+        sel = self.c.get(f'{URL}buscar-compensacion/', {'search': '1713', 'pendientes': 1}).data
+        self.assertEqual(sel, [])
+        # Una nota no se abona ni sale en el buscador.
+        nota = Factura.objects.get(tipo='E')
+        self.assertEqual(self.c.get(f'{URL}buscar-compensacion/', {'search': 'DEV'}).data, [])
+        r = self.c.post('/api/abonos/', {'pago': Pago.objects.get().id, 'factura': nota.id,
+                                         'monto': '1', 'parcialidad': 1}, format='json')
+        self.assertEqual(r.status_code, 400)
+
+    def test_el_no_factura_no_la_suelta(self):
+        self.xml(self.c, cfdi())
+        self.xml(self.c, nota_credito())
+        self.c.patch(f'/api/maniobras/{self.m.id}/', {'no_factura': 'S 1713'}, format='json')
+        self.assertEqual(Factura.objects.get(tipo='E').maniobra_id, self.m.id)
+        # Quitar la factura del No. Factura suelta la factura y su nota juntas.
+        self.c.patch(f'/api/maniobras/{self.m.id}/', {'no_factura': ''}, format='json')
+        self.assertIsNone(Factura.objects.get(tipo='E').maniobra_id)
+
+    def test_omite_otras_relaciones_y_las_de_varias_facturas(self):
+        r = self.xml(self.c, nota_credito(relacion='07'), nota_credito(folio='6', uuid='nc-6', relacionados=('a', 'b')))
+        self.assertEqual(r.data['notas'], 0)
+        self.assertEqual(len(r.data['omitidas']), 2)
+        self.assertFalse(Factura.objects.filter(tipo='E').exists())

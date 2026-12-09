@@ -153,6 +153,12 @@ def _vacia(factura):
     return factura.uuid is None and factura.fecha_cobro is None and not factura.clave_rastreo
 
 
+def _seguir(factura, usuario):
+    """Sus notas de crédito van a la maniobra a la que va la factura."""
+    Factura.objects.filter(tipo='E', aplica_a=factura).update(
+        maniobra_id=factura.maniobra_id, updated_by=usuario, updated_at=timezone.now())
+
+
 def sincronizar_facturas(maniobra, usuario):
     """Deja las filas de Facturación de la maniobra como dice su No. Factura.
 
@@ -172,7 +178,9 @@ def sincronizar_facturas(maniobra, usuario):
     """
     if not maniobra.fecha_pis or maniobra.fecha_pis < INICIO_FACTURACION:
         return  # anterior a Facturación, o sin fecha para saberlo: no se toca
-    propias = list(Factura.objects.filter(maniobra=maniobra).order_by('id'))
+    # Solo facturas: las notas de crédito no las nombra el No. Factura, siguen
+    # a la factura que restan (_seguir).
+    propias = list(Factura.objects.filter(maniobra=maniobra, tipo='I').order_by('id'))
     tiene_folio = (maniobra.folio or '').strip() or (maniobra.folio_2 or '').strip()
     if not propias and not tiene_folio:
         return
@@ -184,11 +192,12 @@ def sincronizar_facturas(maniobra, usuario):
     for serie, folio in nombradas:
         if (serie, folio) in tiene:
             continue
-        mismas = Factura.objects.filter(serie=serie, folio=folio)
+        mismas = Factura.objects.filter(serie=serie, folio=folio, tipo='I')
         suelta = mismas.filter(maniobra__isnull=True).first()
         if suelta:
             suelta.maniobra, suelta.updated_by = maniobra, usuario
             suelta.save(update_fields=['maniobra', 'updated_by', 'updated_at'])
+            _seguir(suelta, usuario)
             dinero |= suelta.total is not None
             continue
         if mismas.exists():
@@ -209,15 +218,16 @@ def sincronizar_facturas(maniobra, usuario):
         if not _vacia(f):
             f.maniobra, f.updated_by = None, usuario
             f.save(update_fields=['maniobra', 'updated_by', 'updated_at'])
+            _seguir(f, usuario)
             dinero |= f.total is not None
-        elif nombradas or Factura.objects.filter(maniobra=maniobra).exclude(pk=f.pk).exists():
+        elif nombradas or Factura.objects.filter(maniobra=maniobra, tipo='I').exclude(pk=f.pk).exists():
             f.delete()
         elif f.serie or f.folio:
             f.serie = f.folio = f.empresa = ''
             f.updated_by = usuario
             f.save(update_fields=['serie', 'folio', 'empresa', 'updated_by', 'updated_at'])
 
-    if tiene_folio and not nombradas and not Factura.objects.filter(maniobra=maniobra).exists():
+    if tiene_folio and not nombradas and not Factura.objects.filter(maniobra=maniobra, tipo='I').exists():
         # Con folio y sin factura nombrada (recién puesto, o se soltaron todas):
         # la fila por emitir.
         Factura.objects.create(maniobra=maniobra, created_by=usuario, updated_by=usuario)
@@ -458,6 +468,7 @@ def leer_cfdi(contenido):
     impuestos = _primero(raiz, 'Impuestos')  # el del comprobante, no el de cada concepto
     conceptos = _hijos(_primero(raiz, 'Conceptos'), 'Concepto')
     timbre = next((n for n in raiz.iter() if _local(n.tag) == 'TimbreFiscalDigital'), None)
+    relacion = _primero(raiz, 'CfdiRelacionados')
     de = lambda nodo, clave: (nodo.get(clave) or '') if nodo is not None else ''
     return {
         'tipo': a.get('TipoDeComprobante', '').strip().upper(),
@@ -474,6 +485,10 @@ def leer_cfdi(contenido):
         'rfc': de(receptor, 'Rfc').strip().upper()[:20],
         'no_identificacion': _unir(c.get('NoIdentificacion') for c in conceptos),
         'descripcion': _unir(c.get('Descripcion') for c in conceptos),
+        # Nota de crédito: TipoRelacion 01 y el UUID de la factura a la que resta.
+        'tipo_relacion': de(relacion, 'TipoRelacion').strip(),
+        'relacionados': [u for u in ((c.get('UUID') or '').strip().lower()
+                                     for c in _hijos(relacion, 'CfdiRelacionado')) if u],
     }
 
 
@@ -491,6 +506,7 @@ def cargar_xml(archivos, usuario):
     Como el Excel, un archivo malo no para la carga: se apunta en `omitidas`.
     """
     omitidas, completadas, no_registradas, maniobras = [], 0, [], set()
+    notas = []  # las de esta carga
     vistos = set(Factura.objects.exclude(uuid=None).values_list('uuid', flat=True))
     with transaction.atomic(using=get_db_alias()):
         for archivo in archivos:
@@ -502,7 +518,15 @@ def cargar_xml(archivos, usuario):
             except ValueError as e:
                 omitir(str(e))
                 continue
-            if d['tipo'] != 'I':  # P66: solo comprobantes de ingreso
+            if d['tipo'] == 'E':  # nota de crédito (usuario, 2026-12-09)
+                motivo = _cargar_nota(d, usuario, vistos)
+                if isinstance(motivo, str):
+                    omitir(motivo, d)
+                else:
+                    notas.append(motivo.pk)
+                    maniobras.add(motivo.maniobra_id)
+                continue
+            if d['tipo'] != 'I':  # P66: de ingreso o notas de crédito
                 omitir(f'Tipo de comprobante {d["tipo"] or "vacío"}, no es de ingreso', d)
                 continue
             if d['moneda'] != 'MXN':  # P17
@@ -553,9 +577,65 @@ def cargar_xml(archivos, usuario):
                 # en ninguna maniobra.
                 no_registradas.append({'id': f.pk, 'factura': f'{d["serie"]} {d["folio"]}',
                                        'sugeridas': len(sugerir_maniobras(f))})
+            # Las notas que llegaron antes que esta factura se le aplican ahora.
+            ligar_notas_en_espera(f, usuario)
         recalcular_ingresos(maniobras, usuario)
     return {'completadas': completadas, 'sin_maniobra': len(no_registradas),
-            'no_registradas': no_registradas, 'omitidas': omitidas}
+            'no_registradas': no_registradas, 'omitidas': omitidas,
+            'notas': len(notas),
+            'notas_en_espera': Factura.objects.filter(pk__in=notas, aplica_a__isnull=True).count()}
+
+
+def _cargar_nota(d, usuario, vistos):
+    """Registra una nota de crédito (CFDI de egreso) con su serie y folio y sus
+    importes en negativo, y la aplica a su factura si ya está. Devuelve la
+    nota, o el motivo (str) por el que se omite."""
+    if d['moneda'] != 'MXN':
+        return f'Moneda {d["moneda"] or "vacía"}, solo se admite MXN'
+    if not d['uuid']:
+        return 'Sin UUID: no está timbrada'
+    if d['uuid'] in vistos:
+        return 'Ese XML ya estaba cargado'
+    if d['tipo_relacion'] != '01':
+        return f'Relación {d["tipo_relacion"] or "vacía"}: solo se cargan notas de crédito (relación 01)'
+    if len(d['relacionados']) != 1:
+        # ponytail: una nota a varias facturas no dice cuánto toca a cada una.
+        return 'La nota no relaciona exactamente una factura: no se sabe a cuál restarla'
+    if not d['serie'] or not d['folio'] or not d['fecha'] or d['subtotal'] is None or d['total'] is None:
+        return 'Serie, folio, fecha o importes ilegibles'
+    if Factura.objects.filter(serie=d['serie'], folio=d['folio']).exists():
+        return 'Ya hay otro XML con esa serie y folio'
+    vistos.add(d['uuid'])
+    nota = Factura(tipo='E', moneda='MXN', fecha_emision=d['fecha'],
+                   uuid_relacionado=d['relacionados'][0], created_by=usuario, updated_by=usuario)
+    for campo in CAMPOS_XML:
+        if campo in d:
+            setattr(nota, campo, d[campo])
+    nota.subtotal, nota.iva, nota.total = -d['subtotal'], -(d['iva'] or 0), -d['total']
+    nota.save()
+    factura = Factura.objects.select_for_update().filter(
+        tipo='I', uuid=nota.uuid_relacionado).first()
+    if factura:
+        aplicar_nota(nota, factura, usuario)
+    return nota
+
+
+def aplicar_nota(nota, factura, usuario):
+    """La nota va con su factura (misma maniobra y empresa: ventas e ingresos
+    la restan ahí) y le resta su total al saldo."""
+    nota.aplica_a, nota.maniobra_id, nota.empresa = factura, factura.maniobra_id, factura.empresa
+    nota.updated_by = usuario
+    nota.save(update_fields=['aplica_a', 'maniobra', 'empresa', 'updated_by', 'updated_at'])
+    if nota.estado == 'activa':
+        mover_notas(factura, -nota.total, nota, usuario)
+
+
+def ligar_notas_en_espera(factura, usuario):
+    """Las notas que esperaban el XML de esta factura se le aplican."""
+    if factura.uuid:
+        for nota in Factura.objects.filter(tipo='E', aplica_a__isnull=True,
+                                           uuid_relacionado=factura.uuid):
+            aplicar_nota(nota, factura, usuario)
 
 
 # ── Auditoría: Excel contra Facturación ──────────────────────────────────────
@@ -583,7 +663,7 @@ def comparar():
     el Excel no se liga por su cuenta. El UUID se compara pero no sale.
     """
     pareja = {}
-    for f in (Factura.objects.exclude(serie='')
+    for f in (Factura.objects.filter(tipo='I').exclude(serie='')
               .select_related('maniobra__cliente_fk__cliente_principal').order_by('id')):
         clave = (f.serie, f.folio)
         if clave not in pareja or (pareja[clave].uuid is None and f.uuid):
@@ -697,13 +777,13 @@ def cuentas_por_cobrar(hoy):
     antiguedad = {clave: Decimal('0') for clave, _ in TRAMOS}
     fuera = {'pendiente_de_ligar': Decimal('0'), 'sin_cliente_principal': Decimal('0')}
     filas = []
-    qs = (Factura.objects.filter(estado='activa', fecha_cobro__isnull=True, total__isnull=False)
+    qs = (Factura.objects.filter(tipo='I', estado='activa', fecha_cobro__isnull=True, total__isnull=False)
           .select_related('maniobra__cliente_fk__cliente_principal')
           .order_by('fecha_emision', 'id'))
     for f in qs:
         principal, venc = principal_de(f), vencimiento(f)
         # Lo que falta por cobrar, no el total (usuario, 2026-10-22).
-        saldo = f.total - f.abonado
+        saldo = f.total - f.notas - f.abonado
         if venc is None:
             situacion = 'pendiente_de_ligar' if not f.maniobra_id else 'sin_cliente_principal'
             fuera[situacion] += saldo
@@ -751,19 +831,29 @@ class FacturaSerializer(serializers.ModelSerializer):
     fecha_pis = serializers.DateField(source='maniobra.fecha_pis', default=None, read_only=True)
     vencimiento = serializers.SerializerMethodField()
     saldo_pendiente = serializers.SerializerMethodField()
+    aplica_a_factura = serializers.SerializerMethodField()
 
     def get_vencimiento(self, factura):
-        return vencimiento(factura)
+        return None if factura.tipo == 'E' else vencimiento(factura)
 
     def get_saldo_pendiente(self, factura):
-        return None if factura.total is None else _dinero(factura.total - factura.abonado)
+        if factura.total is None or factura.tipo == 'E':
+            return None
+        return _dinero(factura.total - factura.notas - factura.abonado)
+
+    def get_aplica_a_factura(self, factura):
+        # La nota: a qué factura resta, o que espera el XML de esa factura.
+        if factura.tipo != 'E':
+            return None
+        return f'{factura.aplica_a.serie} {factura.aplica_a.folio}' if factura.aplica_a_id else ''
 
     class Meta:
         model = Factura
         fields = ['id', 'empresa', 'serie', 'folio', 'nombre', 'rfc',
                   'fecha_emision', 'subtotal', 'iva', 'total', 'estado',
                   'no_identificacion', 'descripcion', 'fecha_cobro', 'clave_rastreo',
-                  'maniobra', 'maniobra_folio', 'fecha_pis', 'vencimiento', 'saldo_pendiente']
+                  'maniobra', 'maniobra_folio', 'fecha_pis', 'vencimiento', 'saldo_pendiente',
+                  'tipo', 'notas', 'aplica_a_factura']
         read_only_fields = fields
 
 
@@ -775,6 +865,12 @@ class CancelableMixin:
             raise PermissionDenied('Solo un administrador puede cancelar o reactivar facturas.')
         factura = self.get_object()
         with transaction.atomic(using=get_db_alias()):
+            # Una nota de crédito cancelada deja de restar a su factura; reactivada, vuelve.
+            if (isinstance(factura, Factura) and factura.tipo == 'E' and factura.aplica_a_id
+                    and factura.estado != estado):
+                signo = 1 if estado == 'activa' else -1
+                mover_notas(Factura.objects.select_for_update().get(pk=factura.aplica_a_id),
+                            signo * -factura.total, factura, request.user.username)
             factura.estado = estado
             factura.updated_by = request.user.username
             factura.save(update_fields=['estado', 'updated_by', 'updated_at'])
@@ -878,7 +974,7 @@ class FacturaViewSet(CancelableMixin, mixins.ListModelMixin, viewsets.GenericVie
             raise PermissionDenied('Facturación es solo para dirección, comercial y administradores.')
 
     def get_queryset(self):
-        qs = Factura.objects.select_related('maniobra__cliente_fk__cliente_principal')
+        qs = Factura.objects.select_related('maniobra__cliente_fk__cliente_principal', 'aplica_a')
         estado = self.request.query_params.get('estado')
         return qs.filter(estado=estado) if estado in ('activa', 'cancelada') else qs
 
@@ -924,7 +1020,8 @@ class FacturaViewSet(CancelableMixin, mixins.ListModelMixin, viewsets.GenericVie
 
     @action(detail=True, methods=['get'])
     def sugerencias(self, request, pk=None):
-        return Response(sugerir_maniobras(self.get_object()))
+        factura = self.get_object()
+        return Response([] if factura.tipo == 'E' else sugerir_maniobras(factura))
 
     @action(detail=True, methods=['post'])
     def ligar(self, request, pk=None):
@@ -932,8 +1029,12 @@ class FacturaViewSet(CancelableMixin, mixins.ListModelMixin, viewsets.GenericVie
             maniobra_id = int(request.data.get('maniobra'))
         except (TypeError, ValueError):
             return Response({'detail': 'Falta la maniobra.'}, status=status.HTTP_400_BAD_REQUEST)
+        factura = self.get_object()
+        if factura.tipo == 'E':
+            return Response({'detail': 'Una nota de crédito va con la maniobra de su factura.'},
+                            status=status.HTTP_400_BAD_REQUEST)
         return Response(self.get_serializer(
-            ligar_a_maniobra(self.get_object(), maniobra_id, request.user.username)).data)
+            ligar_a_maniobra(factura, maniobra_id, request.user.username)).data)
 
     @action(detail=False, methods=['get'], url_path='cuentas-por-cobrar')
     def cuentas_por_cobrar(self, request):
@@ -959,11 +1060,16 @@ class FacturaViewSet(CancelableMixin, mixins.ListModelMixin, viewsets.GenericVie
         """El buscador de Compensación: TODAS las facturas (también canceladas y
         sin XML, que salen pero no se abonan), del cliente elegido si lo hay."""
         # ponytail: filtra en Python como la tabla de arriba; a SQL si crece.
-        qs = Factura.objects.exclude(folio='').annotate(
+        qs = Factura.objects.filter(tipo='I').exclude(folio='').annotate(
             ultima=Max('abonos__parcialidad', filter=Q(abonos__estado='activa')))
         rfc = request.query_params.get('rfc')
         if rfc:
             qs = qs.filter(rfc=rfc)
+        # ?pendientes=1, el selector (usuario, 2026-12-09): fuera las liquidadas,
+        # para no confundirse. Sin él (refrescar la abierta) salen todas.
+        if request.query_params.get('pendientes'):
+            qs = qs.filter(fecha_cobro__isnull=True).exclude(
+                total__isnull=False, abonado__gte=F('total') - F('notas'))
         filas = [fila_compensacion(f, f.ultima) for f in qs]
         return Response(buscar(filas, request.query_params.get('search'))[:50])
 
@@ -976,7 +1082,8 @@ def fila_compensacion(f, ultima=None):
         'rfc': f.rfc, 'nombre': f.nombre, 'estado': f.estado,
         'total': None if f.total is None else _dinero(f.total),
         'abonado': _dinero(f.abonado),
-        'saldo_pendiente': None if f.total is None else _dinero(f.total - f.abonado),
+        'notas': _dinero(f.notas),
+        'saldo_pendiente': None if f.total is None else _dinero(f.total - f.notas - f.abonado),
         'fecha_cobro': f.fecha_cobro,
         'abonable': f.estado == 'activa' and f.total is not None,
         'siguiente_parcialidad': (ultima or 0) + 1,
@@ -1087,17 +1194,33 @@ def revisar_pagos(pagos):
 # Un PAGO es lo que llegó al banco (su monto es la cobranza); se reparte a mano
 # en ABONOS, uno por factura. Abonar o pagar de más se acepta: la pantalla pide
 # confirmación antes.
+def _marcar_cobro(factura, fecha, clave):
+    """Cubierta (abonos + notas de crédito ≥ total): cobrada con la fecha y la
+    clave de lo que la cubrió; por debajo, sin cobrar."""
+    if factura.abonado + factura.notas < factura.total:
+        factura.fecha_cobro, factura.clave_rastreo = None, ''
+    elif factura.fecha_cobro is None:
+        factura.fecha_cobro, factura.clave_rastreo = fecha, clave
+
+
 def mover_abonado(factura, delta, pago, usuario):
     """Suma (o resta, al cancelar) al abonado. Cubrir el total marca la factura
     cobrada con la fecha y la clave del pago que lo cubre; bajar de él la
     desmarca. Es la ÚNICA vía al cobro: ya no se captura a mano."""
     factura.abonado += delta
-    if factura.abonado < factura.total:
-        factura.fecha_cobro, factura.clave_rastreo = None, ''
-    elif factura.fecha_cobro is None:
-        factura.fecha_cobro, factura.clave_rastreo = pago.fecha, pago.clave_rastreo
+    _marcar_cobro(factura, pago.fecha, pago.clave_rastreo)
     factura.updated_by = usuario
     factura.save(update_fields=['abonado', 'fecha_cobro', 'clave_rastreo',
+                                'updated_by', 'updated_at'])
+
+
+def mover_notas(factura, delta, nota, usuario):
+    """Lo que las notas de crédito le restan a la factura (positivo). Si la
+    nota termina de cubrirla, queda cobrada con la fecha de la nota."""
+    factura.notas += delta
+    _marcar_cobro(factura, nota.fecha_emision, '')
+    factura.updated_by = usuario
+    factura.save(update_fields=['notas', 'fecha_cobro', 'clave_rastreo',
                                 'updated_by', 'updated_at'])
 
 
@@ -1132,9 +1255,12 @@ class HistorialPagoSerializer(PagoSerializer):
         fields = PagoSerializer.Meta.fields + ['abonos']
 
     def get_abonos(self, pago):
+        # puede_cancelar (usuario, 2026-12-09): el botón de cada abono aquí.
+        request = self.context.get('request')
         return [{'id': a.id, 'factura': f'{a.factura.serie} {a.factura.folio}'.strip(),
                  'nombre': a.factura.nombre, 'monto': _dinero(a.monto),
-                 'parcialidad': a.parcialidad, 'estado': a.estado}
+                 'parcialidad': a.parcialidad, 'estado': a.estado,
+                 'puede_cancelar': bool(request and puede_cancelar_abono(request.user, a))}
                 for a in pago.abonos.all()]
 
 
@@ -1160,7 +1286,7 @@ class PagoViewSet(_SoloFinanzas, mixins.ListModelMixin, mixins.RetrieveModelMixi
         qs = (Pago.objects.annotate(aplicado=Coalesce(
                   Sum('abonos__monto', filter=Q(abonos__estado='activa')), Decimal('0')))
               .prefetch_related('abonos__factura').order_by('-fecha', '-id'))
-        return Response(HistorialPagoSerializer(qs, many=True).data)
+        return Response(HistorialPagoSerializer(qs, many=True, context={'request': request}).data)
 
     @action(detail=False, methods=['post'], url_path='leer-csv',
             parser_classes=[MultiPartParser, FormParser])
@@ -1236,18 +1362,29 @@ class PagoViewSet(_SoloFinanzas, mixins.ListModelMixin, mixins.RetrieveModelMixi
         return Response(list(Banco.objects.values_list('nombre', flat=True)))
 
 
+def puede_cancelar_abono(user, abono):
+    """Admin, cualquier abono; los demás, solo los que registraron ellos, sin
+    límite de tiempo (usuario, 2026-12-09: corregir un abono a la factura equivocada)."""
+    return bool(user.is_staff or (abono.created_by and abono.created_by == user.username))
+
+
 class AbonoSerializer(serializers.ModelSerializer):
     monto = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=Decimal('0.01'))
     parcialidad = serializers.IntegerField(min_value=1, max_value=999)
     fecha = serializers.DateField(source='pago.fecha', read_only=True)
     clave_rastreo = serializers.CharField(source='pago.clave_rastreo', read_only=True)
     banco_nombre = serializers.CharField(source='pago.banco', read_only=True)
+    puede_cancelar = serializers.SerializerMethodField()
 
     class Meta:
         model = Abono
         fields = ['id', 'pago', 'factura', 'monto', 'parcialidad', 'estado', 'fecha',
-                  'clave_rastreo', 'banco_nombre', 'created_by', 'created_at']
+                  'clave_rastreo', 'banco_nombre', 'created_by', 'created_at', 'puede_cancelar']
         read_only_fields = ['estado', 'created_by', 'created_at']
+
+    def get_puede_cancelar(self, abono):
+        request = self.context.get('request')
+        return bool(request and puede_cancelar_abono(request.user, abono))
 
     def validate_pago(self, pago):
         if pago.estado != 'activa':
@@ -1255,6 +1392,8 @@ class AbonoSerializer(serializers.ModelSerializer):
         return pago
 
     def validate_factura(self, factura):
+        if factura.tipo == 'E':
+            raise serializers.ValidationError('Es una nota de crédito: no se le abona.')
         # Salen en el buscador pero no se abonan (usuario, 2026-10-22).
         if factura.estado != 'activa':
             raise serializers.ValidationError('La factura está cancelada.')
@@ -1265,7 +1404,8 @@ class AbonoSerializer(serializers.ModelSerializer):
 
 class AbonoViewSet(_SoloFinanzas, mixins.ListModelMixin, mixins.CreateModelMixin,
                    viewsets.GenericViewSet):
-    """COMPENSACIÓN, lo que un pago abona a una factura. Cancelar, solo staff."""
+    """COMPENSACIÓN, lo que un pago abona a una factura. Cancelar: staff, o quien
+    registró ese abono (puede_cancelar_abono)."""
     serializer_class = AbonoSerializer
 
     def get_queryset(self):
@@ -1291,10 +1431,11 @@ class AbonoViewSet(_SoloFinanzas, mixins.ListModelMixin, mixins.CreateModelMixin
 
     @action(detail=True, methods=['post'])
     def cancelar(self, request, pk=None):
-        if not request.user.is_staff:
-            raise PermissionDenied('Solo un administrador puede cancelar abonos.')
         with transaction.atomic(using=get_db_alias()):
             abono = Abono.objects.select_for_update().select_related('pago').get(pk=pk)
+            if not puede_cancelar_abono(request.user, abono):
+                raise PermissionDenied('Solo puedes cancelar los abonos que registraste tú; '
+                                       'los demás, un administrador.')
             if abono.estado == 'cancelada':
                 return Response({'detail': 'El abono ya está cancelado.'},
                                 status=status.HTTP_400_BAD_REQUEST)

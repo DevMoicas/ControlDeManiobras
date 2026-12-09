@@ -1291,6 +1291,21 @@ class Factura(models.Model):
     # cubrir el total pone fecha_cobro y clave_rastreo (ver registrar_abono).
     # Las cobradas a mano antes de Compensación nacen con abonado = total (0087).
     abonado = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    # NOTAS DE CRÉDITO (usuario, 2026-12-09): CFDI de egreso, relación 01. Van
+    # en esta misma tabla con su serie y folio (DEV 5…) y sus importes en
+    # NEGATIVO, ligadas a la maniobra de su factura: así ventas, utilidad e
+    # ingresos restan solos en el mes de la nota. La factura guarda en `notas`
+    # lo que le restan (positivo); su saldo es total − notas − abonado.
+    TIPOS = [('I', 'Factura'), ('E', 'Nota de crédito')]
+    # db_default: el migrate va antes que el despliegue y el backend viejo inserta
+    # filas sin estas columnas; la base las llena.
+    tipo = models.CharField(max_length=1, choices=TIPOS, default='I', db_default='I')
+    # De la nota: la factura a la que resta. Vacía mientras el XML de esa
+    # factura no llega; `uuid_relacionado` (el CfdiRelacionado) la liga entonces.
+    aplica_a = models.ForeignKey('self', null=True, blank=True, on_delete=models.PROTECT,
+                                 related_name='notas_credito')
+    uuid_relacionado = models.CharField(max_length=36, blank=True, default='', db_default='')
+    notas = models.DecimalField(max_digits=14, decimal_places=2, default=0, db_default=0)
     # La liga la decide `maniobras.no_factura` (D1). db_constraint=False:
     # `maniobras` es managed=False y no existe en la base de test (mismo motivo
     # que Vacio.maniobra).
