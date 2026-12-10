@@ -32,7 +32,7 @@ const motivoNoAbonable = (f) => (f.estado !== "activa" ? "Cancelada" : f.total =
 const mensajeError = (err, otro) => (err.message?.startsWith("HTTP 400")
   ? "Revisa los datos: falta algo o hay un valor no válido." : err.message || otro);
 
-const MANUAL_VACIO = { fecha: null, hora: "", monto: "", clave_rastreo: "", banco: "", rfc: "" };
+const MANUAL_VACIO = { fecha: null, hora: "", monto: "", clave_rastreo: "", referencia: "", cta_ordenante: "", banco: "", rfc: "" };
 // La hora del pago es opcional (usuario, 2026-12-09): del CSV o capturada a mano.
 const fechaYHora = (p) => (p.hora ? `${fechaLegible(p.fecha)} ${String(p.hora).slice(0, 5)}` : fechaLegible(p.fecha));
 
@@ -210,8 +210,8 @@ export default function CompensacionPage() {
     const cliente = clientes.find((c) => c.rfc === manual.rfc);
     agregarAlBorrador([{
       clave: `manual-${Date.now()}`, fecha: aBackend(manual.fecha), hora: manual.hora || null, monto: manual.monto,
-      clave_rastreo: manual.clave_rastreo, banco: manual.banco,
-      rfc: manual.rfc, nombre: cliente?.nombre ?? "", manual: true,
+      clave_rastreo: manual.clave_rastreo, referencia: manual.referencia, cta_ordenante: manual.cta_ordenante,
+      banco: manual.banco, rfc: manual.rfc, nombre: cliente?.nombre ?? "", manual: true,
     }]);
     setManual(MANUAL_VACIO);
   };
@@ -222,8 +222,8 @@ export default function CompensacionPage() {
       // postAnidado: post() aplana las listas de objetos a [] (sanitizarPayload).
       // Los campos van uno a uno y el backend los valida todos.
       const r = await apiClient.postAnidado("/pagos/guardar/", { pagos: borrador.map((p) => ({
-        fecha: p.fecha, hora: p.hora || null, monto: p.monto, clave_rastreo: p.clave_rastreo, banco: p.banco,
-        rfc: p.rfc, nombre: p.nombre })) });
+        fecha: p.fecha, hora: p.hora || null, monto: p.monto, clave_rastreo: p.clave_rastreo,
+        referencia: p.referencia, cta_ordenante: p.cta_ordenante, banco: p.banco, rfc: p.rfc, nombre: p.nombre })) });
       setBorrador([]);
       cargarPorAplicar();
       alerta({ tipo: r.repetidos.length ? "aviso" : "exito", msg: `${r.guardados} ${r.guardados === 1 ? "pago guardado" : "pagos guardados"}.`
@@ -289,7 +289,9 @@ const traerAbonos = (id) => apiClient.get(`/abonos/?factura=${id}`)
   const elegir = (f) => {
     setFactura(f);
     setBusqueda(linea(f));
-    setCantidad("");
+    // Lo que falta por pagar (usuario, 2026-12-10): el total si no tiene abonos.
+    // Editable, para las parcialidades. Sin XML no hay saldo: queda vacía.
+    setCantidad(f.saldo_pendiente > 0 ? String(f.saldo_pendiente) : "");
     setParcialidad(String(f.siguiente_parcialidad));
     setAbierto(false);
     cargarAbonos(f.id);
@@ -425,6 +427,16 @@ const traerAbonos = (id) => apiClient.get(`/abonos/?factura=${id}`)
                   onChange={(e) => setManual((m) => ({ ...m,
                     clave_rastreo: e.target.value.replace(/[^A-Za-z0-9]/g, "").toUpperCase() }))} />
               </label>
+              <label>Referencia
+                <input name="referencia" value={manual.referencia} maxLength={40} autoComplete="off" spellCheck={false}
+                  onChange={(e) => setManual((m) => ({ ...m,
+                    referencia: e.target.value.replace(/[^A-Za-z0-9]/g, "").toUpperCase() }))} />
+              </label>
+              <label>Cta ordenante
+                <input name="cta_ordenante" value={manual.cta_ordenante} maxLength={20} inputMode="numeric"
+                  autoComplete="off" spellCheck={false}
+                  onChange={(e) => setManual((m) => ({ ...m, cta_ordenante: e.target.value.replace(/\D/g, "") }))} />
+              </label>
               {/* Lista con buscador: se escribe y filtra (usuario, 2026-10-22). */}
               <label>Banco
                 <input list="cp-bancos" value={manual.banco} placeholder="Escribe para buscar…"
@@ -453,7 +465,7 @@ const traerAbonos = (id) => apiClient.get(`/abonos/?factura=${id}`)
               <div className="table-responsive cp-scroll5">
                 <table className="nomina-table">
                   <thead>
-                    <tr><th>Fecha y hora</th><th>Monto</th><th>Cliente</th><th>Banco</th><th>Clave de rastreo</th><th /></tr>
+                    <tr><th>Fecha y hora</th><th>Monto</th><th>Cliente</th><th>Banco</th><th>Clave de rastreo</th><th>Referencia</th><th>Cta ordenante</th><th /></tr>
                   </thead>
                   <tbody>
                     {borrador.map((p) => (
@@ -470,6 +482,8 @@ const traerAbonos = (id) => apiClient.get(`/abonos/?factura=${id}`)
                         </td>
                         <td>{p.banco}</td>
                         <td>{p.clave_rastreo}</td>
+                        <td>{p.referencia}</td>
+                        <td>{p.cta_ordenante}</td>
                         <td>
                           <button type="button" className="fc-accion" aria-label="Quitar de la lista"
                             onClick={() => setBorrador((prev) => prev.filter((x) => x !== p))}>
@@ -502,6 +516,7 @@ const traerAbonos = (id) => apiClient.get(`/abonos/?factura=${id}`)
                 <table className="nomina-table">
                   <thead>
                     <tr><th>#</th><th>Fecha y hora</th><th>Cliente</th><th>Monto</th><th>Por aplicar</th><th>Clave de rastreo</th>
+                      <th>Referencia</th><th>Cta ordenante</th>
                       {acceso.cancelar && <th />}</tr>
                   </thead>
                   <tbody>
@@ -513,6 +528,8 @@ const traerAbonos = (id) => apiClient.get(`/abonos/?factura=${id}`)
                         <td className="fc-total">{moneda(p.monto)}</td>
                         <td className="fc-total">{moneda(porAplicarDe(p))}</td>
                         <td>{p.clave_rastreo}</td>
+                        <td>{p.referencia}</td>
+                        <td>{p.cta_ordenante}</td>
                         {acceso.cancelar && (
                           <td><button className="fc-accion btn-cancelar-app" onClick={() => cancelarPago(p)}>Cancelar</button></td>
                         )}
