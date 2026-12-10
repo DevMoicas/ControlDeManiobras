@@ -1368,6 +1368,10 @@ class Pago(models.Model):
     # de las facturas en el pago manual). Vacío = sin cliente.
     rfc     = models.CharField(max_length=20, blank=True, default='')
     nombre  = models.CharField(max_length=255, blank=True, default='')
+    # Referencia de la transacción y cuenta del ordenante (usuario, 2026-12-10):
+    # las columnas Referencia y Cta Ordenante del CSV, o capturadas a mano.
+    referencia    = models.CharField(max_length=40, blank=True, default='', db_default='')
+    cta_ordenante = models.CharField(max_length=20, blank=True, default='', db_default='')
     estado  = models.CharField(max_length=10, choices=ESTADOS, default='activa')
 
     created_by = models.CharField(max_length=150, null=True, blank=True, editable=False)

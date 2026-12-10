@@ -1102,6 +1102,10 @@ def _fila_al_dia(factura):
 # (intereses, cargos) se omite.
 # `hora` es opcional (usuario, 2026-12-09): si el CSV no la trae, el pago entra sin hora.
 COLUMNA_HORA = 'hora'
+# También opcionales (usuario, 2026-12-10): sin la columna, el pago entra con ellas vacías.
+# Se queda solo con lo que acepta PagoSerializer; lo demás (comillas de Excel, espacios) se descarta.
+COLUMNAS_OPCIONALES = {'referencia': ('referencia', 40, r'[^A-Za-z0-9]'),
+                       'cta_ordenante': ('cta ordenante', 20, r'[^0-9]')}
 COLUMNAS_CSV = {'descripcion': 'descripcion', 'fecha': 'fecha', 'monto': 'importe',
                 'clave_rastreo': 'clave de rastreo', 'banco': 'banco participante',
                 'nombre': 'nombre ordenante', 'rfc': 'rfc ordenante'}
@@ -1141,6 +1145,9 @@ def leer_movimientos(contenido):
              for k, c in COLUMNAS_CSV.items()}
         i = cabecera.get(COLUMNA_HORA)
         v['hora'] = _hora(fila[i] if i is not None and i < len(fila) else '')
+        for campo, (columna, largo, fuera) in COLUMNAS_OPCIONALES.items():
+            i = cabecera.get(columna)
+            v[campo] = re.sub(fuera, '', fila[i] if i is not None and i < len(fila) else '')[:largo]
         if _cabecera(v.pop('descripcion')) != ES_PAGO:
             omitidos += 1
             continue
@@ -1242,13 +1249,19 @@ class PagoSerializer(serializers.ModelSerializer):
     clave_rastreo = serializers.RegexField(
         r'^[A-Za-z0-9]*$', max_length=50, required=False, allow_blank=True,
         error_messages={'invalid': 'La clave de rastreo solo admite letras y números.'})
+    referencia = serializers.RegexField(
+        r'^[A-Za-z0-9]*$', max_length=40, required=False, allow_blank=True,
+        error_messages={'invalid': 'La referencia solo admite letras y números.'})
+    cta_ordenante = serializers.RegexField(
+        r'^[0-9]*$', max_length=20, required=False, allow_blank=True,
+        error_messages={'invalid': 'La cuenta ordenante solo admite números.'})
     monto = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=Decimal('0.01'))
     aplicado = serializers.SerializerMethodField()
 
     class Meta:
         model = Pago
-        fields = ['id', 'fecha', 'hora', 'monto', 'clave_rastreo', 'banco', 'rfc', 'nombre',
-                  'estado', 'aplicado', 'created_by', 'created_at']
+        fields = ['id', 'fecha', 'hora', 'monto', 'clave_rastreo', 'referencia', 'cta_ordenante',
+                  'banco', 'rfc', 'nombre', 'estado', 'aplicado', 'created_by', 'created_at']
         read_only_fields = ['estado', 'created_by', 'created_at']
 
     def get_aplicado(self, pago):

@@ -447,6 +447,14 @@ class CsvBancoTests(SimpleTestCase):
         sin_hora = CSV_BANCO.replace('Hora,', 'Otra,', 1)
         self.assertEqual([p['hora'] for p in leer_movimientos(sin_hora.encode('latin-1'))[0]], [None, None])
 
+    def test_referencia_y_cta_ordenante_del_csv_y_sin_ellas_tambien_entra(self):
+        pagos, _, _ = leer_movimientos(CSV_BANCO.encode('latin-1'))
+        self.assertEqual([(p['referencia'], p['cta_ordenante']) for p in pagos],
+                         [('003891078', '002580055874724755'), ('000338908', '012456001218146135')])
+        sin = CSV_BANCO.replace('Referencia,', 'Otra1,', 1).replace('Cta Ordenante,', 'Otra2,', 1)
+        self.assertEqual([(p['referencia'], p['cta_ordenante']) for p in leer_movimientos(sin.encode('latin-1'))[0]],
+                         [('', ''), ('', '')])
+
     def test_falta_una_columna(self):
         with self.assertRaises(ValueError):
             leer_movimientos(b'Fecha,Importe\n01102026,5\n')
@@ -493,6 +501,17 @@ class CompensacionTests(Base):
         self.assertEqual((tradenao['repetido'], tradenao['cliente_principal'], tradenao['rfc_con_facturas']),
                          (True, None, False))
         self.assertEqual(Pago.objects.count(), 1)
+
+    def test_el_pago_guarda_referencia_y_cta_ordenante_validadas(self):
+        com = self.usuario('com', cargo='COMERCIAL')
+        base = {'fecha': '2026-10-21', 'monto': '5', 'banco': 'BANAMEX'}
+        r = com.post('/api/pagos/guardar/', {'pagos': [{**base, 'clave_rastreo': 'R1', 'referencia': 'AB12',
+                                                        'cta_ordenante': '0123'}]}, format='json')
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(Pago.objects.values_list('referencia', 'cta_ordenante').get(), ('AB12', '0123'))
+        for malo in ({'referencia': 'A-1'}, {'cta_ordenante': '12A'}):
+            r = com.post('/api/pagos/guardar/', {'pagos': [{**base, **malo}]}, format='json')
+            self.assertEqual(r.status_code, 400, malo)
 
     def test_el_pago_a_mano_guarda_su_hora(self):
         com = self.usuario('com', cargo='COMERCIAL')
