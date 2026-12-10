@@ -21,7 +21,7 @@ from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
 from django.core.exceptions import ObjectDoesNotExist
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import F, Max, Q, Sum
 from django.db.models.functions import Coalesce
 from django.db.models.functions import TruncWeek
@@ -1263,6 +1263,11 @@ class PagoSerializer(serializers.ModelSerializer):
         fields = ['id', 'fecha', 'hora', 'monto', 'clave_rastreo', 'referencia', 'cta_ordenante',
                   'banco', 'rfc', 'nombre', 'estado', 'aplicado', 'created_by', 'created_at']
         read_only_fields = ['estado', 'created_by', 'created_at']
+        # Sin el validador que DRF saca de pago_clave_rastreo_unica: con una sola
+        # clave ya registrada tumbaba el lote entero con un 400 genérico (usuario,
+        # 2026-12-10). `guardar` separa los repetidos y los devuelve; la
+        # restricción de la BD sigue de respaldo.
+        validators = []
 
     def get_aplicado(self, pago):
         aplicado = getattr(pago, 'aplicado', None)
@@ -1352,7 +1357,11 @@ class PagoViewSet(_SoloFinanzas, mixins.ListModelMixin, mixins.RetrieveModelMixi
                     repetidos.append(v['clave_rastreo'])
                     continue
                 vistas.add(v.get('clave_rastreo'))
-                guardados.append(Pago.objects.create(**v, created_by=usuario, updated_by=usuario))
+                try:
+                    with transaction.atomic(using=get_db_alias()):
+                        guardados.append(Pago.objects.create(**v, created_by=usuario, updated_by=usuario))
+                except IntegrityError:  # otra persona la guardó en este instante
+                    repetidos.append(v['clave_rastreo'])
         return Response({'guardados': len(guardados), 'repetidos': repetidos},
                         status=status.HTTP_201_CREATED)
 

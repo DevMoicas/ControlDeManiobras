@@ -17,7 +17,7 @@ from django.test import SimpleTestCase, TestCase
 from openpyxl import Workbook
 from rest_framework.test import APIClient
 
-from api.facturacion import cliente_parecido, facturas_de_no_factura, leer_movimientos
+from api.facturacion import PagoSerializer, cliente_parecido, facturas_de_no_factura, leer_movimientos
 from api.models import (Abono, ClientePrincipal, Empleado, Factura, FacturaExcel, Gasto, Maniobra,
                         Pago, PerfilUsuario, Vacio)
 
@@ -531,6 +531,9 @@ class CompensacionTests(Base):
             {**base, 'clave_rastreo': 'clave1'}, {**base, 'clave_rastreo': 'CLAVE2'},
             {**base, 'clave_rastreo': 'CLAVE2'}, {**base, 'clave_rastreo': ''}]}, format='json')
         self.assertEqual((r.data['guardados'], r.data['repetidos']), (2, ['CLAVE1', 'CLAVE2']))
+        # Sin el validador automático de la restricción: en Postgres con RLS
+        # rechazaba TODO el lote con un 400 genérico (usuario, 2026-12-10).
+        self.assertEqual(PagoSerializer().validators, [])
         # Una lista vacía (o aplanada por el cliente) no es "0 guardados".
         self.assertEqual(com.post('/api/pagos/guardar/', {'pagos': []}, format='json').status_code, 400)
 
