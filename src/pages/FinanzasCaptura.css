@@ -280,6 +280,16 @@
 .nomina-container .cp-sub { display: block; color: var(--text-muted); font-size: 12px; }
 .nomina-container .cp-elegido td { background: #eef2ff; }
 .nomina-container .cp-lista .cp-etiqueta { display: inline-block; margin: 4px 4px 0 0; }
+.nomina-container .cp-repetidos {
+  padding: 10px 12px;
+  border: 1px solid #f0c4b6;
+  border-radius: 8px;
+  background: #fae7e1;
+  color: #8a2c18;
+  font-size: 13px;
+}
+.nomina-container .cp-repetidos-titulo { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.nomina-container .cp-repetidos ul { margin: 6px 0 0; padding-left: 18px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 /* Las tablas de Compensación viven en media página: sin el ancho mínimo de
    130px por columna de la hoja de Nómina, que las sacaba del recuadro. Si aun
    así no caben, se desplazan dentro de él. */

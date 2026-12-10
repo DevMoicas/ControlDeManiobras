@@ -101,6 +101,9 @@ export default function CompensacionPage() {
   const [manual, setManual] = useState(MANUAL_VACIO);
   const [leyendo, setLeyendo] = useState(false);
   const [guardandoPagos, setGuardandoPagos] = useState(false);
+  // Los que no se guardaron por tener una clave ya registrada: resumen arriba
+  // de "Por guardar" en vez de un aviso genérico (usuario, 2026-12-10).
+  const [repetidos, setRepetidos] = useState([]);
   // Pagos guardados con algo por aplicar, del más viejo al más reciente.
   const [porAplicar, setPorAplicar] = useState([]);
 
@@ -218,16 +221,20 @@ export default function CompensacionPage() {
 
   const guardarPagos = async () => {
     setGuardandoPagos(true);
+    setRepetidos([]);
     try {
       // postAnidado: post() aplana las listas de objetos a [] (sanitizarPayload).
       // Los campos van uno a uno y el backend los valida todos.
       const r = await apiClient.postAnidado("/pagos/guardar/", { pagos: borrador.map((p) => ({
         fecha: p.fecha, hora: p.hora || null, monto: p.monto, clave_rastreo: p.clave_rastreo,
         referencia: p.referencia, cta_ordenante: p.cta_ordenante, banco: p.banco, rfc: p.rfc, nombre: p.nombre })) });
+      const claves = new Set(r.repetidos);
+      setRepetidos(borrador.filter((p) => claves.has(p.clave_rastreo)));
       setBorrador([]);
       cargarPorAplicar();
-      alerta({ tipo: r.repetidos.length ? "aviso" : "exito", msg: `${r.guardados} ${r.guardados === 1 ? "pago guardado" : "pagos guardados"}.`
-        + (r.repetidos.length ? ` No se guardaron por clave repetida: ${r.repetidos.join(", ")}.` : "") });
+      if (r.guardados) {
+        alerta({ tipo: "exito", msg: `${r.guardados} ${r.guardados === 1 ? "pago guardado" : "pagos guardados"}.` });
+      }
     } catch (err) {
       alerta({ tipo: "error", msg: mensajeError(err, "No se pudieron guardar los pagos.") });
     } finally {
@@ -457,6 +464,27 @@ const traerAbonos = (id) => apiClient.get(`/abonos/?factura=${id}`)
               </button>
             </div>
           </details>
+
+          {repetidos.length > 0 && (
+            <div className="cp-repetidos" role="status">
+              <div className="cp-repetidos-titulo">
+                <strong>
+                  {repetidos.length === 1 ? "1 pago no se guardó" : `${repetidos.length} pagos no se guardaron`}:
+                  su clave de rastreo ya está registrada.
+                </strong>
+                <button type="button" className="fc-accion" aria-label="Cerrar aviso" onClick={() => setRepetidos([])}>
+                  <X size={14} aria-hidden="true" />
+                </button>
+              </div>
+              <ul>
+                {repetidos.map((p) => (
+                  <li key={p.clave}>
+                    {fechaYHora(p)} · {p.nombre || "Sin cliente"} · {moneda(p.monto)} · Clave {p.clave_rastreo}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {borrador.length > 0 && (
             <div className="cp-lista">
