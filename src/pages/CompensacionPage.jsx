@@ -336,11 +336,10 @@ const traerAbonos = (id) => apiClient.get(`/abonos/?factura=${id}`)
       const r = await apiClient.post("/abonos/", {
         pago: pago.id, factura: factura.id, monto: cantidad, parcialidad: Number(parcialidad),
       });
-      setFactura(r.factura);
-      setBusqueda(linea(r.factura));
-      setCantidad("");
-      setParcialidad(String(r.factura.siguiente_parcialidad));
-      alHistorial(r.factura, await cargarAbonos(r.factura.id), true);
+      // El selector se limpia para buscar la siguiente (usuario, 2026-12-10); la
+      // recién abonada sigue a la vista en el historial de esta visita.
+      restablecer();
+      alHistorial(r.factura, await traerAbonos(r.factura.id), true);
       releerFacturas();
       // Un pago ya aplicado entero sale de la lista.
       const lista = await cargarPorAplicar();
