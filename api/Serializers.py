@@ -3,7 +3,7 @@ from datetime import date
 from functools import cached_property
 from decimal import Decimal, ROUND_HALF_UP
 from rest_framework import serializers
-from .models import Tracto, Remolque, Chofer, Maniobra, Gasto, Vacio, Empleado, Patio, Cliente, ClientePrincipal, Origen, Destino, MovimientoLocal, Transportista, Cargo, UnidadTercero, OperadorTercero, DispositivoConfianza, Folio, CostoExtra, ManiobraCostoExtra, Pendiente, TorreControl, TorreFolio, BOLITAS_POR_UNIDAD, ReporteViaje, CargaCombustible, NominaEmpleado, VacacionDia, GastoMantenimiento, Mantenimiento
+from .models import fecha_de_ingreso, Tracto, Remolque, Chofer, Maniobra, Gasto, Vacio, Empleado, Patio, Cliente, ClientePrincipal, Origen, Destino, MovimientoLocal, Transportista, Cargo, UnidadTercero, OperadorTercero, DispositivoConfianza, Folio, CostoExtra, ManiobraCostoExtra, Pendiente, TorreControl, TorreFolio, BOLITAS_POR_UNIDAD, ReporteViaje, CargaCombustible, NominaEmpleado, VacacionDia, GastoMantenimiento, Mantenimiento
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework_simplejwt.tokens import Token
@@ -124,6 +124,19 @@ class EmpleadoSerializer(serializers.ModelSerializer):
     class Meta:
         model = Empleado
         fields = '__all__'
+
+    def validate(self, attrs):
+        """Una salida nueva no puede ser anterior al ingreso. Solo si CAMBIA: en un
+        reingreso el formulario reenvia la salida vieja junto al ingreso nuevo, y
+        de quitarla se encarga el trigger (historial_empleados.py)."""
+        salida = attrs.get('fecha_salida')
+        ingreso = fecha_de_ingreso(Empleado(fecha_ingreso=attrs.get(
+            'fecha_ingreso', getattr(self.instance, 'fecha_ingreso', None))))
+        if (salida and ingreso and salida < ingreso
+                and salida != getattr(self.instance, 'fecha_salida', None)):
+            raise serializers.ValidationError(
+                {'detail': 'La fecha de salida no puede ser anterior a la de ingreso.'})
+        return attrs
 
 class PendienteSerializer(serializers.ModelSerializer):
     class Meta:

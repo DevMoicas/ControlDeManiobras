@@ -533,6 +533,31 @@ class Empleado(models.Model):
         ordering = ['id']
 
 
+class EmpleadoPeriodo(models.Model):
+    """Un paso de un empleado por la empresa: ingreso y salida. Lo escribe SOLO
+    el trigger de `empleados` (ver historial_empleados.py); una fecha mal
+    capturada que ya quedo en un periodo anterior se corrige en el /admin.
+
+    `empleado_id` no es ForeignKey a proposito: el periodo sobrevive al borrado
+    del empleado, y de ahi que guarde su nombre y cargo.
+    """
+    empleado_id    = models.BigIntegerField(db_index=True)
+    nombre         = models.CharField(max_length=255)
+    cargo          = models.CharField(max_length=255, blank=True, default='')
+    ingreso        = models.DateField(null=True, blank=True)
+    salida         = models.DateField(null=True, blank=True)
+    salida_quitada = models.DateField(null=True, blank=True, editable=False)
+
+    class Meta:
+        managed  = True
+        ordering = ['nombre', 'empleado_id', '-id']
+        verbose_name = 'periodo de empleado'
+        verbose_name_plural = 'historial de empleados'
+
+    def __str__(self):
+        return f"{self.nombre}: {self.ingreso or '?'} a {self.salida or '—'}"
+
+
 # ── Nomina ───────────────────────────────────────────────────────────────────
 # La tabla de Finanzas > Nomina. Lee el catalogo de empleados y le añade lo que
 # se captura: sueldo, dias tomados y finiquito.

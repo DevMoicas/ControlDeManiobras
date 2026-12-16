@@ -1993,6 +1993,14 @@ class EmpleadoViewSet(viewsets.ModelViewSet):
         qs = super().get_queryset()
         return qs.filter(cargo__iexact=cargo) if cargo else qs
 
+    def perform_update(self, serializer):
+        # El trigger del historial puede quitar la salida (reingreso): se relee
+        # para no contestar con la que mando el formulario.
+        serializer.save().refresh_from_db(fields=['fecha_salida'])
+
+    def perform_create(self, serializer):
+        serializer.save().refresh_from_db(fields=['fecha_salida'])
+
     def destroy(self, request, *args, **kwargs):
         if not request.user.is_staff:
             return Response(

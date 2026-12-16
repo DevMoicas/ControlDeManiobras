@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.utils import timezone
 
-from .models import DispositivoConfianza, Empleado, PerfilUsuario, SueldoHistorial
+from .models import DispositivoConfianza, Empleado, EmpleadoPeriodo, PerfilUsuario, SueldoHistorial
 from .views import _cerrar_todas_las_sesiones
 
 
@@ -27,6 +27,21 @@ class SueldoHistorialAdmin(admin.ModelAdmin):
 
     list_display  = ('empleado', 'sueldo', 'desde')
     search_fields = ('empleado__nombre_trabajador',)
+
+
+@admin.register(EmpleadoPeriodo)
+class EmpleadoPeriodoAdmin(admin.ModelAdmin):
+    """Donde se corrige una fecha de un periodo ya cerrado: la pantalla del
+    historial es de solo lectura y el catalogo solo corrige el periodo actual."""
+
+    list_display  = ('nombre', 'cargo', 'ingreso', 'salida')
+    search_fields = ('nombre',)
+
+    def has_add_permission(self, request):
+        return False  # el trigger toma el de id mayor por el periodo actual
+
+    def has_delete_permission(self, request, obj=None):
+        return False  # el historial es para siempre
 
 
 @admin.register(DispositivoConfianza)
