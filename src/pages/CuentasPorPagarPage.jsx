@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { apiClient } from "../api/apiClient";
 import { enFechas } from "../utils/filtroFechas.mjs";
+import CampoFechaForm from "../components/CampoFecha/CampoFechaForm";
 import FiltrosLista from "../components/FiltrosLista/FiltrosLista";
 import CeldaEditable from "../components/CeldaEditable/CeldaEditable";
 import { useAlerta } from "../components/Alertas/Alertas";
@@ -481,7 +482,7 @@ function Cuentas({ origen, esStaff }) {
           <label>N° Factura<input name="no_factura" maxLength={100} /></label>
           <label>Total<input name="total" type="number" min={0} step="0.01" required /></label>
           <label>Concepto<input name="concepto" maxLength={255} /></label>
-          <label>Fecha de la factura<input name="fecha" type="date" required /></label>
+          <label>Fecha de la factura<CampoFechaForm name="fecha" /></label>
           <label>Días de crédito<input name="dias_credito" type="number" min={0} placeholder="Sin crédito" /></label>
           <div className="fz-dialogo-acciones">
             <button type="button" className="btn-cancelar-app" onClick={() => dialogo.current?.close()}>Cancelar</button>

@@ -447,3 +447,11 @@
   outline: 2px solid var(--primary, #2563eb);
   outline-offset: 2px;
 }
+
+/* Móvil: los tres botones del pie no caben en una fila (Cancelar se cortaba) y
+   las filas de 3 y 4 campos pasan a 2 columnas. */
+@media (max-width: 600px) {
+  .bgm-footer { flex-wrap: wrap; }
+  .bgm-footer > button { flex: 1 1 auto; justify-content: center; }
+  .bgm-fila-tres { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

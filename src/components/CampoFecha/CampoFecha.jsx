@@ -48,6 +48,7 @@ export default function CampoFecha({
   showTimeSelect = false, showTimeSelectOnly = false, timeIntervals = 15,
   isClearable = false, onCalendarClose, placeholderText, className = "",
   wrapperClassName = "", id, autoFocus = false, disabled = false,
+  required = false, "aria-label": ariaLabel,
 }) {
   const modo = modoProp
     ?? (showTimeSelectOnly ? "hora" : showTimeSelect ? "fechaHora" : "fecha");
@@ -57,6 +58,11 @@ export default function CampoFecha({
   const [texto, setTexto] = useState(formatear(valor, modo));
   const [mes, setMes] = useState(valor ?? AHORA);
   const listaHoras = useRef(null);
+  // El <dialog> modal que contiene la caja, si lo hay: showModal() deja inerte
+  // todo lo de fuera, así que ahí el calendario se pinta DENTRO. Y con `fixed`,
+  // para que el overflow del propio diálogo no lo recorte. Sin diálogo,
+  // undefined y nunca null: con null FloatingPortal espera y no pinta nada.
+  const [dialogo, setDialogo] = useState();
 
   // La caja sigue al valor mientras no se esté escribiendo en ella.
   const escribiendo = useRef(false);
@@ -91,6 +97,7 @@ export default function CampoFecha({
   const abrir = () => {
     if (disabled || abierto) return;
     setMes(valor ?? new Date());
+    setDialogo(refs.domReference.current?.closest("dialog") ?? undefined);
     setAbierto(true);
   };
 
@@ -115,6 +122,7 @@ export default function CampoFecha({
     open: abierto,
     onOpenChange: (abrirlo) => (abrirlo ? abrir() : cerrar()),
     placement: "bottom-start",
+    strategy: dialogo ? "fixed" : "absolute",
     middleware: [offset(6), flip({ padding: 8 }), shift({ padding: 8 })],
     whileElementsMounted: autoUpdate,
   });
@@ -215,6 +223,8 @@ export default function CampoFecha({
         value={texto}
         disabled={disabled}
         autoFocus={autoFocus}
+        required={required}
+        aria-label={ariaLabel}
         aria-haspopup="dialog"
         aria-expanded={abierto}
         {...getReferenceProps({
@@ -228,6 +238,8 @@ export default function CampoFecha({
             if (e.key === "Enter") { e.preventDefault(); cerrar(); }
             else if (e.key === "Tab") cerrar();
             else if (e.key === "ArrowDown") abrir();
+            // Escape cierra el calendario, no el <dialog> que lo contiene.
+            else if (e.key === "Escape" && abierto) e.preventDefault();
           },
         })}
       />
@@ -246,7 +258,7 @@ export default function CampoFecha({
       )}
 
       {abierto && (
-        <FloatingPortal>
+        <FloatingPortal root={dialogo}>
           <div
             ref={refs.setFloating}
             // Oculto hasta tener posición: si no, el primer frame sale en (0,0).

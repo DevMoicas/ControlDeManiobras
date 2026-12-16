@@ -64,7 +64,6 @@
   font-weight: 600;
   color: #6b7280;
 }
-.db-filtros input[type="date"],
 .db-filtros .campo-fecha > input,
 .db-filtros select {
   min-width: 130px;
@@ -88,7 +87,7 @@
 /* En el panel: los dos periodos como un solo control "desde – hasta". */
 .db-panel .db-filtros { margin: 0; gap: 10px 12px; }
 .db-panel .db-filtros label { color: var(--head-text, #596871); }
-.db-panel .db-filtros :is(input[type="date"], select) {
+.db-panel .db-filtros :is(.campo-fecha > input, select) {
   min-width: 0;
   height: 34px;
   padding: 0 10px;
@@ -111,14 +110,14 @@
   color: var(--head-text, #596871);
 }
 .db-periodo > span:not(.db-periodo-titulo) { color: var(--muted, #687782); }
-.db-panel .db-periodo input[type="date"] { width: 9.5rem; }
+.db-periodo .campo-fecha { width: 7.5rem; }
 .db-comparacion { margin-inline-start: auto; align-self: end; }
 /* Panel angosto: fechas que caben, comparación a la izquierda y cifras del
    resumen apiladas sin la hairline lateral. */
 @container (width < 560px) {
   .db-cabecera, .db-cuerpo { padding-inline: 16px; }
   .db-periodo { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); width: 100%; }
-  .db-panel .db-periodo input[type="date"] { width: 100%; }
+  .db-periodo .campo-fecha { width: 100%; }
   .db-comparacion { margin-inline-start: 0; }
   .db-panel .db-cuerpo dl.db-kpis .db-kpi { padding: 6px 0; border-inline-start: 0; }
 }
@@ -488,6 +487,12 @@
 }
 .db-selector button.activo { background: #2563eb; border-color: #2563eb; color: #fff; }
 .db-selector button:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+/* En el móvil los nueve dashboards apilados empujaban el panel fuera de la
+   primera pantalla: una sola fila que se desliza. */
+@media (max-width: 640px) {
+  .db-pagina > .db-selector { box-sizing: border-box; max-width: 100%; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: thin; }
+  .db-pagina > .db-selector button { flex: none; }
+}
 .db-titulo-pagina { margin: 8px 0 0; text-align: center; font-family: 'Oswald', sans-serif; font-size: 28px; }
 
 /* "Limpiar filtros" de FiltrosLista (Reportes de Viaje y Maniobras). */

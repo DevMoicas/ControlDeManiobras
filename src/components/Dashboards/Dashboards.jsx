@@ -7,6 +7,8 @@ import {
 } from "recharts";
 import { apiClient } from "../../api/apiClient";
 import { useAutoRefresco } from "../../hooks/useAutoRefresco";
+import CampoFecha from "../CampoFecha/CampoFecha";
+import { aDate, aBackend } from "../CeldaEditable/fechaCelda.mjs";
 import "./Dashboards.css";
 
 // Los dashboards de Finanzas (Fase 6 de PLAN_MODULO_FINANZAS.md). Cada uno es
@@ -124,9 +126,9 @@ function BarraFiltros({ campos = [], estado, opciones = {}, viajes = [] }) {
     <div className="db-filtros">
       <div className="db-periodo" role="group" aria-label="Periodo">
         <span className="db-periodo-titulo" aria-hidden="true">Periodo</span>
-        <input type="date" aria-label="Desde" value={filtros.desde} onChange={(e) => poner("desde", e.target.value)} />
+        <CampoFecha aria-label="Desde" selected={aDate(filtros.desde)} onChange={(d) => d && poner("desde", aBackend(d))} />
         <span aria-hidden="true">–</span>
-        <input type="date" aria-label="Hasta" value={filtros.hasta} onChange={(e) => poner("hasta", e.target.value)} />
+        <CampoFecha aria-label="Hasta" selected={aDate(filtros.hasta)} onChange={(d) => d && poner("hasta", aBackend(d))} />
       </div>
       {campos.includes("cliente") && select("cliente", "Cliente",
         [...lista(clientes), ["Sin cliente asignado", "Sin cliente asignado"]])}
@@ -147,11 +149,11 @@ function BarraFiltros({ campos = [], estado, opciones = {}, viajes = [] }) {
         </label>
         {comparar && (
           <>
-            <input type="date" aria-label="Comparar desde" value={comparar.desde}
-              onChange={(e) => setComparar({ ...comparar, desde: e.target.value })} />
+            <CampoFecha aria-label="Comparar desde" selected={aDate(comparar.desde)}
+              onChange={(d) => d && setComparar({ ...comparar, desde: aBackend(d) })} />
             <span aria-hidden="true">–</span>
-            <input type="date" aria-label="Comparar hasta" value={comparar.hasta}
-              onChange={(e) => setComparar({ ...comparar, hasta: e.target.value })} />
+            <CampoFecha aria-label="Comparar hasta" selected={aDate(comparar.hasta)}
+              onChange={(d) => d && setComparar({ ...comparar, hasta: aBackend(d) })} />
           </>
         )}
       </div>
@@ -242,10 +244,13 @@ const TINTA = { grid: "#edf0f2", eje: "#dce4e8", texto: "#687782" };
 // En X, todas las etiquetas (`intervalo` 0) o una sí y una no (1). En X, todas las
 // etiquetas (`intervalo` 0) o una sí y una no a espacio regular (1): nunca que
 // recharts quite una suelta, como pasaba con "oct 26".
+// En el móvil no caben todas y se encimaban: una de cada N, siempre regular.
+const intervaloX = (intervalo) =>
+  (window.matchMedia("(max-width: 640px)").matches ? "equidistantPreserveStart" : intervalo);
 const ejes = (claveX = "etiqueta", formatoY = dineroCorto, dominioY = undefined, intervalo = 0, ticksY = undefined) => (
   <>
     <CartesianGrid vertical={false} stroke={TINTA.grid} />
-    <XAxis dataKey={claveX} interval={intervalo} padding={{ left: 6, right: 18 }} tickLine={false} axisLine={{ stroke: TINTA.eje }} tick={{ fill: TINTA.texto, fontSize: 11 }} />
+    <XAxis dataKey={claveX} interval={intervaloX(intervalo)} padding={{ left: 6, right: 18 }} tickLine={false} axisLine={{ stroke: TINTA.eje }} tick={{ fill: TINTA.texto, fontSize: 11 }} />
     <YAxis tickFormatter={formatoY} domain={dominioY} ticks={ticksY} niceTicks="none" tickLine={false} axisLine={false} tick={{ fill: TINTA.texto, fontSize: 12 }} width={56} />
   </>
 );

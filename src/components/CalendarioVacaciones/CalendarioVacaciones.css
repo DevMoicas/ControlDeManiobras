@@ -245,8 +245,7 @@
   color: var(--text-light, #6b7280);
 }
 
-.cv-campo input[type="text"],
-.cv-campo input[type="date"] {
+.cv-campo input[type="text"] {
   width: 100%;
   box-sizing: border-box;
   padding: 9px 11px;

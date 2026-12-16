@@ -6,6 +6,8 @@ import { apiClient } from "../../api/apiClient";
 import { celdasDelMes } from "../../utils/torreControl.mjs";
 import { textoSobre } from "../../utils/colorFila.mjs";
 import CatalogoSelector from "../CiudadSelector/CiudadSelector";
+import CampoFecha from "../CampoFecha/CampoFecha";
+import { aDate, aBackend } from "../CeldaEditable/fechaCelda.mjs";
 import ColorSelector from "../ColorSelector/ColorSelector";
 import { useAlerta } from "../Alertas/Alertas";
 import { useConfirmacion } from "../Confirmacion/Confirmacion";
@@ -107,6 +109,12 @@ export default function CalendarioVacaciones({ onCerrar }) {
     }
     return [...nombres];
   };
+
+  // "Al" nunca antes que "Del": la fecha recién elegida arrastra a la otra.
+  const ponerRango = (cambio) => setBorrador((b) => {
+    const r = { ...b, ...cambio };
+    return r.hasta < r.desde ? { ...r, desde: cambio.desde ?? r.hasta, hasta: cambio.hasta ?? r.desde } : r;
+  });
 
   const guardar = async () => {
     if (!borrador.empleado) {
@@ -293,21 +301,18 @@ export default function CalendarioVacaciones({ onCerrar }) {
                   <div className="cv-campo cv-campo-doble">
                     <div>
                       <label htmlFor="cv-desde">Del</label>
-                      <input
+                      <CampoFecha
                         id="cv-desde"
-                        type="date"
-                        value={borrador.desde}
-                        onChange={(e) => setBorrador((b) => ({ ...b, desde: e.target.value }))}
+                        selected={aDate(borrador.desde)}
+                        onChange={(d) => d && ponerRango({ desde: aBackend(d) })}
                       />
                     </div>
                     <div>
                       <label htmlFor="cv-hasta">Al</label>
-                      <input
+                      <CampoFecha
                         id="cv-hasta"
-                        type="date"
-                        value={borrador.hasta}
-                        min={borrador.desde}
-                        onChange={(e) => setBorrador((b) => ({ ...b, hasta: e.target.value }))}
+                        selected={aDate(borrador.hasta)}
+                        onChange={(d) => d && ponerRango({ hasta: aBackend(d) })}
                       />
                     </div>
                   </div>

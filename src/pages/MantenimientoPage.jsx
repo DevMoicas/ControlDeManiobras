@@ -6,6 +6,7 @@ import { apiClient } from "../api/apiClient";
 import { useAuthContext } from "../context/AuthContext";
 import PlacasSelector from "../components/PlacasSelector/PlacasSelector";
 import RemolqueSelector from "../components/RemolqueSelector/RemolqueSelector";
+import CampoFechaForm from "../components/CampoFecha/CampoFechaForm";
 import { useAlerta } from "../components/Alertas/Alertas";
 import { useConfirmacion } from "../components/Confirmacion/Confirmacion";
 import "./NominaPage.css";
@@ -50,7 +51,7 @@ const decimal = (name, label, decimales, formato) => ({
 const fecha = (label) => ({
   name: "fecha", label: "Fecha",
   celda: (g) => fechaLegible(g.fecha),
-  campo: (g) => <label key="fecha">{label}<input name="fecha" type="date" required defaultValue={g?.fecha ?? ""} /></label>,
+  campo: (g) => <label key="fecha">{label}<CampoFechaForm name="fecha" inicial={g?.fecha ?? ""} /></label>,
 });
 
 const PAGINAS = {

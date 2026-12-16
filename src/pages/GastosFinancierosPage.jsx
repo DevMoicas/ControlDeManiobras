@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from "react";
 import { apiClient } from "../api/apiClient";
 import CeldaEditable from "../components/CeldaEditable/CeldaEditable";
+import CampoFecha from "../components/CampoFecha/CampoFecha";
+import { aDate, aBackend } from "../components/CeldaEditable/fechaCelda.mjs";
 import { useAlerta } from "../components/Alertas/Alertas";
 import { useAutoRefresco } from "../hooks/useAutoRefresco";
 import { useConfirmacion } from "../components/Confirmacion/Confirmacion";
@@ -97,7 +99,8 @@ export default function GastosFinancierosPage() {
     <div className="nomina-container">
       <div className="toolbar fz-barra-mes">
         <label className="fz-mes-selector">Mes
-          <input type="month" value={mes} onChange={(e) => setMes(e.target.value)} />
+          <CampoFecha modo="mes" selected={aDate(`${mes}-01`)} placeholderText="MM/AAAA"
+            onChange={(d) => d && setMes(aBackend(d).slice(0, 7))} />
         </label>
       </div>
 

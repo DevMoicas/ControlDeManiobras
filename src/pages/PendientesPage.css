@@ -66,6 +66,7 @@
 @media (max-width: 1040px) {
   .pd-grid {
     grid-template-columns: minmax(0, 480px);
+    gap: 28px;   /* los 150px separan columnas; apilados son hueco muerto */
   }
 }
 

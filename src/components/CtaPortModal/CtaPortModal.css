@@ -349,3 +349,11 @@
   .cpm-btn-generar,
   .cpm-btn-excel { transition: none; }
 }
+
+/* Móvil: los tres botones del pie no caben en una fila (Cancelar se cortaba) y
+   las filas de 3 y 4 campos pasan a 2 columnas. */
+@media (max-width: 600px) {
+  .cpm-footer { flex-wrap: wrap; }
+  .cpm-footer > button { flex: 1 1 auto; justify-content: center; }
+  .cpm-fila-tres, .cpm-grid-cuatro { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

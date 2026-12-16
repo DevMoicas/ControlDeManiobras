@@ -13,6 +13,8 @@ import { useAlerta } from "../components/Alertas/Alertas";
 import { useConfirmacion } from "../components/Confirmacion/Confirmacion";
 import CargoSelector from "../components/CargoSelector/CargoSelector";
 import TransportistaSelector from "../components/TransportistaSelector/TransportistaSelector";
+import CampoFecha from "../components/CampoFecha/CampoFecha";
+import { aDate, aBackend } from "../components/CeldaEditable/fechaCelda.mjs";
 import DocumentoCelda from "../components/DocumentoCelda/DocumentoCelda";
 import CatalogoSelector from "../components/CiudadSelector/CiudadSelector";
 
@@ -1111,6 +1113,16 @@ export default function NoEcoPage() {
                       currentValue={formData[campo.name] || ""}
                       onSelect={(nombre) => setFormData({ ...formData, [campo.name]: nombre })}
                       disabled={false}
+                    />
+                  ) : campo.type === "date" ? (
+                    <CampoFecha
+                      aria-label={campo.label}
+                      selected={aDate(formData[campo.name])}
+                      onChange={(d) => setFormData({ ...formData, [campo.name]: aBackend(d) })}
+                      className="form-input"
+                      placeholderText="DD/MM/AAAA"
+                      required={campo.required !== false}
+                      isClearable={campo.required === false}
                     />
                   ) : (
                     <input

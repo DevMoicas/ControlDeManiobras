@@ -105,7 +105,14 @@
 /* Por debajo de esto el calendario ya no cabe al lado sin encogerse: el reporte
    pasa arriba y la rejilla debajo, cada uno a su ancho. */
 @media (max-width: 1080px) {
-  .tc-columnas { grid-template-columns: 1fr; }
+  /* minmax(0, …) y no 1fr a secas: 1fr no baja de los 812px de la rejilla del
+     mes, y ensanchaba la página entera en vez de desplazarse en su caja. */
+  .tc-columnas { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 480px) {
+  .tc-container { padding: 40px 14px 48px; }
+  .tc-flecha { flex: none; }
+  .tc-mes { flex: 1; min-width: 0; font-size: 1.3rem; }
 }
 
 /* ── Reporte: una fila por unidad ─────────────────────────────────────────── */
