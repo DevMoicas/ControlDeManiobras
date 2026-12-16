@@ -6,6 +6,7 @@ import SearchBar from "../components/SearchBar/SearchBar";
 import { filtrarBusqueda } from "../utils/buscar.mjs";
 import "./NominaPage.css";
 import "./FinanzasCaptura.css";
+import "./HistorialEmpleadosPage.css";
 
 // HISTORIAL DE EMPLEADOS (Admin Catálogos; usuario, 2026-12-16): cada ingreso y
 // salida de Catálogos > Empleados, para siempre. Lo llena un trigger en la base
@@ -84,31 +85,46 @@ export default function HistorialEmpleadosPage() {
 
       <div className="table-responsive tabla-cabecera-fija" role="region"
         aria-label="Historial de ingresos y salidas" tabIndex={0}>
-        <table className="nomina-table">
+        <table className="nomina-table he-tabla">
           <thead>
             <tr>
               <th scope="col">Empleado</th><th scope="col">Cargo</th><th scope="col">Ingreso</th>
               <th scope="col">Salida</th><th scope="col">Estado</th>
             </tr>
           </thead>
-          <tbody>
-            {empleados === null ? (
-              <tr><td colSpan={5} className="np-vacio">Cargando historial…</td></tr>
-            ) : visibles.length === 0 ? (
+          {visibles.length === 0 ? (
+            <tbody>
               <tr><td colSpan={5} className="np-vacio">
-                {busqueda ? "Ningún empleado coincide con la búsqueda." : "Aún no hay empleados registrados."}
+                {empleados === null ? "Cargando historial…"
+                  : busqueda ? "Ningún empleado coincide con la búsqueda." : "Aún no hay empleados registrados."}
               </td></tr>
-            ) : visibles.flatMap((e) => e.filas.map((f, i) => (
-              <tr key={f.id}>
-                {/* El nombre se ve una vez por empleado; el lector de pantalla lo oye en cada fila. */}
-                <td translate="no">{i === 0 ? <span className="np-nombre">{e.nombre}</span> : <span className="sr-only">{e.nombre}</span>}</td>
-                <td>{i === 0 && (e.cargo || "—")}</td>
-                <td>{f.ingreso}</td>
-                <td>{f.salida}</td>
-                <td>{f.estado}</td>
-              </tr>
-            )))}
-          </tbody>
+            </tbody>
+          ) : visibles.map((e) => {
+            const n = e.filas.length;
+            // Un <tbody> por empleado: sus periodos forman un bloque (ver el CSS).
+            return (
+              <tbody key={e.empleado_id} className={n > 1 ? "he-varios" : undefined}>
+                {e.filas.map((f, i) => (
+                  <tr key={f.id} className={i === 0 ? undefined : "he-anterior"}>
+                    {i === 0 && (
+                      <>
+                        <td rowSpan={n} translate="no">
+                          <span className="np-nombre">
+                            {e.nombre}
+                            {n > 1 && <span className="he-cuenta" translate="yes">{n} periodos</span>}
+                          </span>
+                        </td>
+                        <td rowSpan={n}>{e.cargo || "—"}</td>
+                      </>
+                    )}
+                    <td>{f.ingreso}</td>
+                    <td>{f.salida}</td>
+                    <td className={n > 1 && i === 0 ? "he-actual" : undefined}>{f.estado}</td>
+                  </tr>
+                ))}
+              </tbody>
+            );
+          })}
         </table>
       </div>
     </div>
