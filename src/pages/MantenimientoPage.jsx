@@ -66,18 +66,29 @@ const PAGINAS = {
         // Solo el preventivo reinicia los km de Mantenimiento preventivo (usuario, 2026-12-16).
         name: "preventivo", label: "Tipo",
         celda: (g) => (g.preventivo ? "Preventivo" : "Reparación"),
-        campo: (g) => (
+        campo: (g, _, setPreventivo) => (
           <fieldset key="preventivo" className="gm-metodo">
             <legend>Tipo</legend>
             {[[true, "Preventivo"], [false, "Reparación"]].map(([v, t]) => (
-              <label key={t}><input type="radio" name="preventivo" value={String(v)} required defaultChecked={g?.preventivo === v} />{t}</label>
+              <label key={t}><input type="radio" name="preventivo" value={String(v)} required
+                defaultChecked={g?.preventivo === v} onChange={() => setPreventivo(v)} />{t}</label>
             ))}
           </fieldset>
         ),
       },
       fecha("Fecha del movimiento"),
       decimal("kilometraje", "Kilometraje", 10, km),
-      texto("descripcion_pieza", "Descripción de la pieza", "Original, genérica…"),
+      {
+        // Opcional en un preventivo (usuario, 2026-12-16); el backend también lo exige así.
+        name: "descripcion_pieza", label: "Descripción de la pieza",
+        celda: (g) => g.descripcion_pieza || "—",
+        campo: (g, preventivo) => (
+          <label key="descripcion_pieza">Descripción de la pieza{preventivo && " (opcional)"}
+            <textarea name="descripcion_pieza" required={!preventivo} rows={2} placeholder="Original, genérica…"
+              defaultValue={g?.descripcion_pieza ?? ""} />
+          </label>
+        ),
+      },
     ],
   },
   gastos: {
@@ -128,6 +139,7 @@ function Registros({ pagina }) {
   const [editando, setEditando] = useState(null);
   const [unidad, setUnidad] = useState("");
   const [remolque, setRemolque] = useState("");
+  const [preventivo, setPreventivo] = useState(false); // el Tipo elegido en el formulario
   const [guardando, setGuardando] = useState(false);
   // Filtro por unidad o remolque (usuario, 2026-11-26): lo aplica el backend
   // (?unidad= / ?remolque=), porque aquí solo llega la primera página. Uno u
@@ -154,6 +166,7 @@ function Registros({ pagina }) {
   const abrir = (fila = {}) => {
     setUnidad(fila.unidad ?? "");
     setRemolque(fila.remolque ?? "");
+    setPreventivo(fila.preventivo ?? false);
     setEditando(fila);
   };
 
@@ -270,7 +283,7 @@ function Registros({ pagina }) {
               <RemolqueSelector currentValue={remolque} onSelect={(p) => { setRemolque(p); if (p) setUnidad(""); }} mostrarEco />
             </div>
             <p className="gm-nota">Elige un vehículo o un remolque, no los dos.</p>
-            {campos.map((c) => c.campo(editando.id ? editando : null))}
+            {campos.map((c) => c.campo(editando.id ? editando : null, preventivo, setPreventivo))}
           </Formulario>
         )}
       </AnimatePresence>
