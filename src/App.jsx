@@ -11,7 +11,7 @@ import { apiClient } from './api/apiClient';
 import CatalogosPage from './pages/CatalogosPage';
 import DocumentosViajePage from './pages/DocumentosViajePage';
 import ManiobrasPage from './pages/ManiobrasPage';
-import AdministracionNoEco from './pages/AdministracionNoEco';
+import HistorialEmpleadosPage from './pages/HistorialEmpleadosPage';
 import GastosPage from "./pages/GastosPage";
 import AdministracionGastos from './pages/AdministracionGastos';
 import VaciosPage from './pages/VaciosPage';
@@ -275,7 +275,7 @@ function AppRoutes() {
             path="admin-no-eco"
             element={
               <ProtectedRoute requireAdmin>
-                <AdministracionNoEco />
+                <HistorialEmpleadosPage />
               </ProtectedRoute>
             }
           />

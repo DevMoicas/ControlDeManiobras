@@ -320,7 +320,6 @@ export default function NoEcoPage() {
       try {
         await apiClient.delete(`/${vistaActiva}/${id}/`);
 
-        sessionStorage.removeItem("adminConteo");
         if (vistaActiva === "origenes") {
           setDataOrigenes(prev => prev.filter(item => item.id !== id));
         } else if (vistaActiva === "destinos") {
@@ -464,8 +463,6 @@ export default function NoEcoPage() {
         );
       }
 
-      sessionStorage.removeItem("adminConteo");
-
       if (vistaActiva === "origenes") {
         setDataOrigenes(prev =>
           editando
@@ -506,7 +503,8 @@ export default function NoEcoPage() {
       alerta({ tipo: "ok", msg: editando ? "Registro actualizado." : "Registro creado." });
     } catch (error) {
       console.error(error);
-      alerta({ tipo: "error", msg: "No se pudo guardar el registro." });
+      // "HTTP 400" a secas es un error sin explicación del servidor.
+      alerta({ tipo: "error", msg: /^HTTP \d/.test(error.message) ? "No se pudo guardar el registro." : error.message });
     } finally {
       setIsSubmitting(false);
     }
