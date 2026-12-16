@@ -5,6 +5,7 @@ from rest_framework_simplejwt.views import TokenRefreshView, TokenBlacklistView
 
 from .bitacora import BitacoraViewSet
 from .historial_empleados import HistorialEmpleadosView
+from .mantenimiento_preventivo import MantenimientoPreventivoView
 from .casetas_tag import CasetaTagViewSet
 from .dashboards import DashboardViewSet
 from .facturacion import AbonoViewSet, FacturaExcelViewSet, FacturaViewSet, PagoViewSet
@@ -108,6 +109,7 @@ urlpatterns = [
 
     # Alertas de vencimiento (licencias / pólizas) para el Home
     path('historial-empleados/', HistorialEmpleadosView.as_view(), name='historial-empleados'),
+    path('mantenimiento-preventivo/', MantenimientoPreventivoView.as_view(), name='mantenimiento-preventivo'),
     path('alertas-vencimiento/', AlertasVencimientoView.as_view(), name='alertas-vencimiento'),
 
     # Login → access + refresh token con role en el payload

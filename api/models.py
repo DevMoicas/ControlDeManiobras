@@ -2200,6 +2200,10 @@ class Mantenimiento(models.Model):
     """
     unidad            = models.CharField(max_length=100, blank=True, default='')
     remolque          = models.CharField(max_length=255, blank=True, default='')
+    # Solo el preventivo reinicia la cuenta de kilometros; cambiar una pieza, no
+    # (mantenimiento_preventivo.py). Lo registrado antes de la 0101 cuenta como
+    # preventivo. db_default: el backend viejo inserta sin la columna.
+    preventivo        = models.BooleanField(default=True, db_default=True)
     que_cambio        = models.TextField()
     fecha             = models.DateField()
     # Muchos decimales, mismo criterio que CargaCombustible (usuario, 2026-11-25).
