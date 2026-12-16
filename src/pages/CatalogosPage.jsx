@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { overlayMotion, contentMotion } from "../animations/modalMotion";
 import { apiClient } from "../api/apiClient";
 import { SquarePen, Trash2, Settings, Check } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useAuthContext } from "../context/AuthContext";
 import "./CatalogosPage.css";
 import SearchBar from "../components/SearchBar/SearchBar";
@@ -79,7 +79,9 @@ export default function NoEcoPage() {
   const navigate = useNavigate();
   const { isAdmin } = useAuthContext();
 
-  const [vista, setVista] = useState("tractos");
+  // Al volver de Admin Catálogos se abre la tabla de la que se salió (usuario, 2026-12-16).
+  const { state } = useLocation();
+  const [vista, setVista] = useState(state?.vista ?? "tractos");
   // Una barra de scroll por tarjeta: cada tabla tiene su propio overflow. Solo
   // se muestra la de la tabla cuyo pie queda bajo el pliegue, así que nunca
   // aparecen dos a la vez (ver BarraScrollTabla).
@@ -589,7 +591,7 @@ export default function NoEcoPage() {
         {isAdmin && (
           <button
             className="noeco-admin-btn"
-            onClick={() => navigate("../admin-no-eco")}
+            onClick={() => navigate("../admin-no-eco", { state: { vista } })}
             type="button"
           >
             <Settings size={16} /> Admin Catálogos

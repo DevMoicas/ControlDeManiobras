@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { apiClient } from "../api/apiClient";
 import SearchBar from "../components/SearchBar/SearchBar";
@@ -25,6 +25,7 @@ const filasDe = (e) => e.periodos.map((p, i) => ({
 }));
 
 export default function HistorialEmpleadosPage() {
+  const { state } = useLocation(); // la tabla de Catálogos de la que se vino
   const [empleados, setEmpleados] = useState(null);
   const [error, setError] = useState(null);
   const [busqueda, setBusqueda] = useState("");
@@ -76,7 +77,7 @@ export default function HistorialEmpleadosPage() {
           {empleados === null ? "Cargando…"
             : `${visibles.length} ${visibles.length === 1 ? "empleado" : "empleados"}`}
         </div>
-        <Link className="np-btn-calendario" to="/home/catalogos">
+        <Link className="np-btn-calendario" to="/home/catalogos" state={state}>
           <ArrowLeft size={18} aria-hidden="true" /> Regresar a Catálogos
         </Link>
       </div>
