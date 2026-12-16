@@ -82,6 +82,20 @@ class _UnidadORemolqueSerializer(serializers.ModelSerializer):
 class MantenimientoSerializer(_UnidadORemolqueSerializer):
     class Meta(_UnidadORemolqueSerializer.Meta):
         model = Mantenimiento
+        extra_kwargs = {**_UnidadORemolqueSerializer.Meta.extra_kwargs,
+                        'descripcion_pieza': {'required': False, 'allow_blank': True, 'allow_null': True}}
+
+    def validate_descripcion_pieza(self, value):
+        return value or ''      # el null que manda el apiClient se guarda como ''
+
+    def validate(self, attrs):
+        # La pieza es opcional solo en un preventivo (usuario, 2026-12-16).
+        attrs = super().validate(attrs)
+        if not (attrs.get('preventivo', getattr(self.instance, 'preventivo', True))
+                or attrs.get('descripcion_pieza', getattr(self.instance, 'descripcion_pieza', ''))):
+            raise serializers.ValidationError(
+                {'detail': 'Describe la pieza: solo es opcional en un mantenimiento preventivo.'})
+        return attrs
 
 
 class GastoMantenimientoSerializer(_UnidadORemolqueSerializer):

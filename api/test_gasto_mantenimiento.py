@@ -54,6 +54,18 @@ class MantenimientoTests(Base):
                 'fecha': '2026-11-25', 'kilometraje': '123456.1234567891',
                 'descripcion_pieza': 'Original', **cambios}
 
+    def test_la_pieza_es_opcional_solo_en_el_preventivo(self):
+        for vacia in (None, '', '  '):
+            r = self.cliente.post(MANT, self.datos(preventivo=True, descripcion_pieza=vacia), format='json')
+            self.assertEqual((r.status_code, r.data.get('descripcion_pieza')), (201, ''), r.data)
+            mala = self.cliente.post(MANT, self.datos(preventivo=False, descripcion_pieza=vacia), format='json')
+            self.assertEqual(mala.status_code, 400)
+        # Pasar a reparación un preventivo sin pieza también la exige.
+        url = f"{MANT}{r.data['id']}/"
+        self.assertEqual(self.cliente.patch(url, {'preventivo': False}, format='json').status_code, 400)
+        self.assertEqual(self.cliente.patch(
+            url, {'preventivo': False, 'descripcion_pieza': 'Original'}, format='json').status_code, 200)
+
     def test_registra_y_conserva_decimales(self):
         r = self.cliente.post(MANT, self.datos(), format='json')
         self.assertEqual(r.status_code, 201, r.data)
