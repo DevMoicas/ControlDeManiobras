@@ -34,6 +34,9 @@ import PendientesPage from './pages/PendientesPage';
 import TorreControlPage from './pages/TorreControlPage';
 import ReporteViajePage from './pages/ReporteViajePage';
 import MantenimientoPage, { GastosMantenimientoPage } from './pages/MantenimientoPage';
+import MantenimientoPreventivoPage from './pages/MantenimientoPreventivoPage';
+import AvisoPreventivo from './components/MantenimientoPreventivo/AvisoPreventivo';
+import { COLORES, useMantenimientoPreventivo } from './components/MantenimientoPreventivo/estados';
 import GastosTagPage from './pages/GastosTagPage';
 import { useAlertasVencimiento } from './hooks/useAlertasVencimiento';
 import AlertaVencimiento from './components/AlertaVencimiento/AlertaVencimiento';
@@ -64,6 +67,11 @@ function Reloj() {
 function Home() {
   const { user } = useAuthContext();
   const { alertas, error: errorAlertas } = useAlertasVencimiento();
+  // Avisos de mantenimiento preventivo: ocultos hasta pulsar su botón, que cambia
+  // la vista del mismo panel (usuario, 2026-12-16).
+  const { unidades, error: errorUnidades } = useMantenimientoPreventivo();
+  const [verUnidades, setVerUnidades] = useState(false);
+  const porAtender = (unidades ?? []).filter((u) => COLORES.includes(u.estado));
   // Hora local del equipo del usuario (su zona horaria). Se refresca cada
   // minuto para que el saludo y la fecha cambien solos si el inicio se queda
   // abierto al pasar de mañana a tarde o a otro día.
@@ -100,9 +108,27 @@ function Home() {
             Si la consulta falla se avisa, en vez de dejar el hueco vacío: una
             alerta que no llega no puede parecerse a que no haya ninguna. */}
         <section className="inicio-bloque inicio-avisos" aria-labelledby="inicio-avisos-titulo">
-          <h2 id="inicio-avisos-titulo" className="seg-header">Avisos</h2>
+          <div className="seg-header inicio-avisos-cabecera">
+            <h2 id="inicio-avisos-titulo">{verUnidades ? 'Mantenimientos unidades' : 'Avisos'}</h2>
+            <button type="button" onClick={() => setVerUnidades((v) => !v)}>
+              {verUnidades ? 'Ver avisos' : 'Mantenimientos unidades'}
+              {!verUnidades && porAtender.length > 0 && <span className="mp-cuenta">{porAtender.length}</span>}
+            </button>
+          </div>
           <div className="home-alertas-container inicio-alertas">
-            {errorAlertas ? (
+            {verUnidades ? (
+              errorUnidades ? (
+                <div className="av-card av-card--fallo" role="alert">
+                  <p className="av-mensaje">No se pudieron cargar los mantenimientos. Recarga la página.</p>
+                </div>
+              ) : porAtender.length > 0 ? (
+                porAtender.map((u) => <AvisoPreventivo key={u.id} unidad={u} />)
+              ) : (
+                <p className="inicio-sin-avisos">
+                  {unidades === null ? 'Cargando…' : 'Ninguna unidad ha llegado a su límite de kilometraje.'}
+                </p>
+              )
+            ) : errorAlertas ? (
               <div className="av-card av-card--fallo" role="alert">
                 <p className="av-mensaje">
                   No se pudieron cargar las alertas de vencimiento.
@@ -235,6 +261,7 @@ function AppRoutes() {
           <Route path="gastos-tag" element={<GastosTagPage />} />
           <Route path="gastos-mantenimiento" element={<GastosMantenimientoPage />} />
           <Route path="mantenimiento" element={<MantenimientoPage />} />
+          <Route path="mantenimiento-preventivo" element={<MantenimientoPreventivoPage />} />
           <Route path="vacios" element={<VaciosPage />} />
           <Route path="movimientos-locales" element={<MovimientosLocalesPage />} />
           <Route path="folios" element={<FoliosPage />} />

@@ -1,0 +1,51 @@
+/* Código de colores del mantenimiento preventivo: lo comparten los avisos del
+   inicio y la tabla de la página (usuario, 2026-12-16). */
+.mp-verde   { --mp-fondo: #e3f4e8; --mp-borde: #a5d6b4; --mp-fuerte: #1c7a40; --mp-tinta: #14532d; }
+.mp-naranja { --mp-fondo: #ffedd8; --mp-borde: #f5c08a; --mp-fuerte: #b45309; --mp-tinta: #6b3206; }
+.mp-rojo    { --mp-fondo: #fce3e1; --mp-borde: #f0aaa3; --mp-fuerte: #b3261e; --mp-tinta: #5f1712; }
+
+/* ── Avisos del inicio ── `body .inicio`: el nivel de la tarjeta en App.css. */
+body .inicio .av-card.mp-aviso { background: var(--mp-fondo); border-color: var(--mp-borde); }
+body .inicio .mp-aviso .av-urgente { color: var(--mp-fuerte); animation: none; }
+body .inicio .mp-aviso .av-mensaje { color: var(--mp-tinta); }
+
+.inicio-avisos-cabecera.seg-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+.inicio-avisos-cabecera h2 { margin: 0; font: inherit; letter-spacing: inherit; color: inherit; }
+.inicio-avisos-cabecera button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border: 1px solid rgb(255 255 255 / 0.45);
+  border-radius: 8px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.inicio-avisos-cabecera button:hover { background: rgb(255 255 255 / 0.16); transform: none; }
+.inicio-avisos-cabecera button:focus-visible { outline: 2px solid #5accc7; outline-offset: 2px; }
+.mp-cuenta { min-width: 18px; padding: 0 5px; border-radius: 999px; background: #fff; color: #102a43; text-align: center; }
+
+/* ── La página ─────────────────────────────────────────────────────────────── */
+.nomina-container .mp-leyenda { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; padding: 0; list-style: none; font-size: 0.84rem; }
+.mp-etiqueta, .nomina-container .mp-leyenda li {
+  display: inline-block;
+  padding: 3px 10px;
+  border: 1px solid var(--mp-borde, #d5dde2);
+  border-radius: 999px;
+  background: var(--mp-fondo, #f4f7f8);
+  color: var(--mp-tinta, #43545e);
+}
+.mp-etiqueta { font-weight: 600; white-space: nowrap; }
+.nomina-container .nomina-table tr:is(.mp-verde, .mp-naranja, .mp-rojo) td { background: var(--mp-fondo); color: var(--mp-tinta); }
+.nomina-container .nomina-table tr:is(.mp-verde, .mp-naranja, .mp-rojo) .mp-etiqueta { background: var(--mp-fuerte); border-color: var(--mp-fuerte); color: #fff; }
+.nomina-container .mp-nota { display: block; margin-top: 4px; font-size: 0.78rem; max-width: 34ch; }
+.nomina-container .mp-sub { display: block; font-size: 0.78rem; opacity: 0.85; }

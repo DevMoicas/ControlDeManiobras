@@ -62,6 +62,19 @@ const PAGINAS = {
     vacio: "Aún no hay mantenimientos registrados.",
     campos: [
       texto("que_cambio", "Qué cambió"),
+      {
+        // Solo el preventivo reinicia los km de Mantenimiento preventivo (usuario, 2026-12-16).
+        name: "preventivo", label: "Tipo",
+        celda: (g) => (g.preventivo ? "Preventivo" : "Reparación"),
+        campo: (g) => (
+          <fieldset key="preventivo" className="gm-metodo">
+            <legend>Tipo</legend>
+            {[[true, "Preventivo"], [false, "Reparación"]].map(([v, t]) => (
+              <label key={t}><input type="radio" name="preventivo" value={String(v)} required defaultChecked={g?.preventivo === v} />{t}</label>
+            ))}
+          </fieldset>
+        ),
+      },
       fecha("Fecha del movimiento"),
       decimal("kilometraje", "Kilometraje", 10, km),
       texto("descripcion_pieza", "Descripción de la pieza", "Original, genérica…"),
