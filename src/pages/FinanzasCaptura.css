@@ -310,3 +310,5 @@
 .nomina-container li.cp-cancelado { color: var(--text-muted); text-decoration: line-through; }
 .nomina-container .cp-historial td .fc-accion { display: inline-flex; align-items: center; gap: 4px; }
 .nomina-container .cp-detalle li .fc-accion { margin-left: 8px; }
+/* Historial de empleados: el desplegable va en la celda del nombre (usuario, 2026-12-16). */
+.nomina-container .he-nombre { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }

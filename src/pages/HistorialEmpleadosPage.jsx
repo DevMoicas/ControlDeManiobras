@@ -1,12 +1,12 @@
-import { useState, useEffect } from "react";
+import { Fragment, useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronRight } from "lucide-react";
 import { apiClient } from "../api/apiClient";
 import SearchBar from "../components/SearchBar/SearchBar";
 import { filtrarBusqueda } from "../utils/buscar.mjs";
 import "./NominaPage.css";
+import "./FacturacionPage.css";
 import "./FinanzasCaptura.css";
-import "./HistorialEmpleadosPage.css";
 
 // HISTORIAL DE EMPLEADOS (Admin Catálogos; usuario, 2026-12-16): cada ingreso y
 // salida de Catálogos > Empleados, para siempre. Lo llena un trigger en la base
@@ -16,7 +16,8 @@ import "./HistorialEmpleadosPage.css";
 const ESTADOS = { activo: "Activo", salio: "Salió", eliminado: "Eliminado del catálogo" };
 const fechaLegible = (iso) => (iso ? iso.split("-").reverse().join("/") : "");
 
-// Una fila por periodo. Solo el primero (el actual) puede seguir abierto: en los
+// En la fila va el periodo actual y los anteriores se despliegan debajo, como los
+// abonos en Historial de pagos (usuario, 2026-12-16). Solo el primero (el actual) puede seguir abierto: en los
 // demás, una fecha vacía es que nunca se capturó.
 const filasDe = (e) => e.periodos.map((p, i) => ({
   ...p,
@@ -30,6 +31,7 @@ export default function HistorialEmpleadosPage() {
   const [empleados, setEmpleados] = useState(null);
   const [error, setError] = useState(null);
   const [busqueda, setBusqueda] = useState("");
+  const [abierto, setAbierto] = useState(null); // empleado_id desplegado
 
   useEffect(() => {
     let vigente = true;
@@ -85,46 +87,59 @@ export default function HistorialEmpleadosPage() {
 
       <div className="table-responsive tabla-cabecera-fija" role="region"
         aria-label="Historial de ingresos y salidas" tabIndex={0}>
-        <table className="nomina-table he-tabla">
+        <table className="nomina-table cp-historial">
           <thead>
             <tr>
               <th scope="col">Empleado</th><th scope="col">Cargo</th><th scope="col">Ingreso</th>
               <th scope="col">Salida</th><th scope="col">Estado</th>
             </tr>
           </thead>
-          {visibles.length === 0 ? (
-            <tbody>
+          <tbody>
+            {empleados === null ? (
+              <tr><td colSpan={5} className="np-vacio">Cargando historial…</td></tr>
+            ) : visibles.length === 0 ? (
               <tr><td colSpan={5} className="np-vacio">
-                {empleados === null ? "Cargando historial…"
-                  : busqueda ? "Ningún empleado coincide con la búsqueda." : "Aún no hay empleados registrados."}
+                {busqueda ? "Ningún empleado coincide con la búsqueda." : "Aún no hay empleados registrados."}
               </td></tr>
-            </tbody>
-          ) : visibles.map((e) => {
-            const n = e.filas.length;
-            // Un <tbody> por empleado: sus periodos forman un bloque (ver el CSS).
-            return (
-              <tbody key={e.empleado_id} className={n > 1 ? "he-varios" : undefined}>
-                {e.filas.map((f, i) => (
-                  <tr key={f.id} className={i === 0 ? undefined : "he-anterior"}>
-                    {i === 0 && (
-                      <>
-                        <td rowSpan={n} translate="no">
-                          <span className="np-nombre">
-                            {e.nombre}
-                            {n > 1 && <span className="he-cuenta" translate="yes">{n} periodos</span>}
-                          </span>
-                        </td>
-                        <td rowSpan={n}>{e.cargo || "—"}</td>
-                      </>
-                    )}
-                    <td>{f.ingreso}</td>
-                    <td>{f.salida}</td>
-                    <td className={n > 1 && i === 0 ? "he-actual" : undefined}>{f.estado}</td>
+            ) : visibles.map((e) => {
+              const [actual, ...anteriores] = e.filas;
+              const desplegado = abierto === e.empleado_id;
+              return (
+                <Fragment key={e.empleado_id}>
+                  <tr>
+                    <td>
+                      <div className="he-nombre">
+                        <span className="np-nombre" translate="no">{e.nombre}</span>
+                        {anteriores.length > 0 && (
+                          <button type="button" className="fc-accion" aria-expanded={desplegado}
+                            aria-label={`Periodos anteriores de ${e.nombre}: ${anteriores.length}`}
+                            onClick={() => setAbierto(desplegado ? null : e.empleado_id)}>
+                            {desplegado ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
+                            {anteriores.length}
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                    <td>{e.cargo || "—"}</td>
+                    <td>{actual.ingreso}</td>
+                    <td>{actual.salida}</td>
+                    <td>{actual.estado}</td>
                   </tr>
-                ))}
-              </tbody>
-            );
-          })}
+                  {desplegado && (
+                    <tr className="cp-detalle">
+                      <td colSpan={5}>
+                        <ul>
+                          {anteriores.map((p) => (
+                            <li key={p.id}>Ingreso {p.ingreso} · Salida {p.salida}</li>
+                          ))}
+                        </ul>
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              );
+            })}
+          </tbody>
         </table>
       </div>
     </div>
