@@ -28,8 +28,12 @@ const fechaLegible = (iso) => (iso ? String(iso).slice(0, 10).split("-").reverse
 const km = (v) => (v == null ? "" : String(v).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, ""));
 const moneda = (v) => (v == null || v === "" ? "" :
   Number(v).toLocaleString("es-MX", { style: "currency", currency: "MXN" }));
-const METODOS = [["efectivo", "Efectivo"], ["tdc", "TDC"], ["tdd", "TDD"]];
+const METODOS = [["efectivo", "Efectivo"], ["tdc", "TDC"], ["tdd", "TDD"], ["transferencia", "Transferencia"]];
 const NOMBRE_METODO = Object.fromEntries(METODOS);
+// Gasto de stock (usuario, 2026-12-18): piezas para un inventario futuro, sin
+// vehículo ni remolque. 4 renglones de entrada; los vacíos no se mandan.
+const piezasVacias = () => Array.from({ length: 4 }, () => ({ pieza: "", cantidad: "" }));
+const vehiculo = (g) => g.unidad || g.remolque || "Stock";
 
 // Cada campo propio de la página: cómo se pinta en la tabla y en el formulario.
 const texto = (name, label, placeholder) => ({
@@ -96,6 +100,7 @@ const PAGINAS = {
     lead: "Lo que costó cada mantenimiento y cómo se pagó.",
     endpoint: "/gastos-mantenimiento/",
     vacio: "Aún no hay gastos de mantenimiento.",
+    conStock: true,
     campos: [
       fecha("Fecha del gasto"),
       {
@@ -109,12 +114,16 @@ const PAGINAS = {
         celda: (g) => g.no_factura || "—",
         campo: (g) => <label key="no_factura">No. Factura (opcional)<input name="no_factura" maxLength={100} defaultValue={g?.no_factura ?? ""} /></label>,
       },
-      texto("descripcion", "Descripción del gasto"),
+      {
+        ...texto("descripcion", "Descripción del gasto"),
+        // En stock la descripción son sus piezas.
+        celda: (g) => g.descripcion || (g.piezas ?? []).map((p) => `${p.cantidad} × ${p.pieza}`).join(", "),
+      },
       decimal("monto", "Monto", 2, moneda),
       {
         name: "metodo_pago", label: "Método de pago",
         celda: (g) => NOMBRE_METODO[g.metodo_pago] ?? g.metodo_pago,
-        // 3 opciones a la vista: radios, no <select>.
+        // 4 opciones a la vista: radios, no <select>.
         campo: (g) => (
           <fieldset key="metodo_pago" className="gm-metodo">
             <legend>Método de pago</legend>
@@ -129,7 +138,7 @@ const PAGINAS = {
 };
 
 function Registros({ pagina }) {
-  const { titulo, lead, endpoint, vacio, campos } = PAGINAS[pagina];
+  const { titulo, lead, endpoint, vacio, campos, conStock } = PAGINAS[pagina];
   const { isAdmin } = useAuthContext();
   const alerta = useAlerta();
   const preguntar = useConfirmacion();
@@ -140,6 +149,9 @@ function Registros({ pagina }) {
   const [unidad, setUnidad] = useState("");
   const [remolque, setRemolque] = useState("");
   const [preventivo, setPreventivo] = useState(false); // el Tipo elegido en el formulario
+  const [tipo, setTipo] = useState("reparacion");      // gastos: reparación o stock
+  const [piezas, setPiezas] = useState(piezasVacias);
+  const stock = conStock && tipo === "stock";
   const [guardando, setGuardando] = useState(false);
   // Filtro por unidad o remolque (usuario, 2026-11-26): lo aplica el backend
   // (?unidad= / ?remolque=), porque aquí solo llega la primera página. Uno u
@@ -167,19 +179,30 @@ function Registros({ pagina }) {
     setUnidad(fila.unidad ?? "");
     setRemolque(fila.remolque ?? "");
     setPreventivo(fila.preventivo ?? false);
+    setTipo(fila.tipo ?? "reparacion");
+    setPiezas(fila.piezas?.length
+      ? fila.piezas.map((p) => ({ pieza: p.pieza, cantidad: String(p.cantidad) })) : piezasVacias());
     setEditando(fila);
   };
+
+  // Renglones con algo escrito; los demás se ignoran.
+  const llenas = piezas.filter((p) => p.pieza.trim() || p.cantidad);
+  const cambiarPieza = (i, campo) => (e) =>
+    setPiezas((ps) => ps.map((p, j) => (j === i ? { ...p, [campo]: e.target.value } : p)));
 
   const guardar = async (e) => {
     e.preventDefault();
     // Los dos selectores no son controles de formulario: se validan aquí.
-    if (!unidad && !remolque) {
+    if (!stock && !unidad && !remolque) {
       alerta({ tipo: "error", msg: "Elige un vehículo o un remolque." });
       return;
     }
     setGuardando(true);
     try {
-      const datos = { ...Object.fromEntries(new FormData(e.target)), unidad, remolque };
+      const datos = stock
+        ? { ...Object.fromEntries(new FormData(e.target)), unidad: "", remolque: "",
+            piezas: llenas.map((p) => ({ pieza: p.pieza.trim(), cantidad: Number(p.cantidad) })) }
+        : { ...Object.fromEntries(new FormData(e.target)), unidad, remolque };
       await (editando.id
         ? apiClient.patch(`${endpoint}${editando.id}/`, datos)
         : apiClient.post(endpoint, datos));
@@ -197,7 +220,7 @@ function Registros({ pagina }) {
     if (!await preguntar({
       titulo: "Borrar registro",
       mensaje: "Se borra para siempre.",
-      dato: `${g.unidad || g.remolque} · ${campos[0].celda(g)}`,
+      dato: `${vehiculo(g)} · ${campos[0].celda(g)}`,
       accion: "Borrar", peligro: true,
     })) return;
     try {
@@ -254,7 +277,7 @@ function Registros({ pagina }) {
             ) : filas.map((g) => (
               <tr key={g.id}>
                 {/* Uno u otro: comparten columna (usuario, 2026-11-25). */}
-                <td>{g.unidad || g.remolque}</td>
+                <td>{vehiculo(g)}</td>
                 {campos.map((c) => (
                   <td key={c.name} style={c.numerica ? { fontVariantNumeric: "tabular-nums" } : undefined}>{c.celda(g)}</td>
                 ))}
@@ -274,16 +297,49 @@ function Registros({ pagina }) {
         {editando && (
           <Formulario titulo={`${editando.id ? "Editar" : "Registrar"} · ${titulo}`} onCerrar={() => setEditando(null)}
             onGuardar={guardar} guardando={guardando}>
+            {conStock && (
+              <fieldset className="gm-metodo">
+                <legend>Tipo de gasto</legend>
+                {[["reparacion", "Reparación"], ["stock", "Stock"]].map(([v, t]) => (
+                  <label key={v}><input type="radio" name="tipo" value={v} required
+                    checked={tipo === v} onChange={() => setTipo(v)} />{t}</label>
+                ))}
+              </fieldset>
+            )}
             {/* Uno u otro: elegir uno vacía el otro. Sin transportista,
-                PlacasSelector lista solo las unidades propias. */}
-            <div className="fz-campo-tipo">Vehículo
-              <PlacasSelector currentValue={unidad} onSelect={(p) => { setUnidad(p); if (p) setRemolque(""); }} />
-            </div>
-            <div className="fz-campo-tipo">Remolque
-              <RemolqueSelector currentValue={remolque} onSelect={(p) => { setRemolque(p); if (p) setUnidad(""); }} mostrarEco />
-            </div>
-            <p className="gm-nota">Elige un vehículo o un remolque, no los dos.</p>
-            {campos.map((c) => c.campo(editando.id ? editando : null, preventivo, setPreventivo))}
+                PlacasSelector lista solo las unidades propias. El stock no lleva ninguno. */}
+            {!stock && <>
+              <div className="fz-campo-tipo">Vehículo
+                <PlacasSelector currentValue={unidad} onSelect={(p) => { setUnidad(p); if (p) setRemolque(""); }} />
+              </div>
+              <div className="fz-campo-tipo">Remolque
+                <RemolqueSelector currentValue={remolque} onSelect={(p) => { setRemolque(p); if (p) setUnidad(""); }} mostrarEco />
+              </div>
+              <p className="gm-nota">Elige un vehículo o un remolque, no los dos.</p>
+            </>}
+            {campos.map((c) => (stock && c.name === "descripcion" ? (
+              <fieldset key="piezas" className="gm-piezas">
+                <legend>Piezas compradas</legend>
+                <span aria-hidden="true">Pieza</span>
+                <span aria-hidden="true">Cantidad</span>
+                {piezas.map((p, i) => {
+                  // Un renglón a medias pide su otra mitad; sin ninguno lleno, el primero es obligatorio.
+                  const obligatorio = Boolean(p.pieza.trim() || p.cantidad) || (i === 0 && llenas.length === 0);
+                  return [
+                    <input key={`p${i}`} aria-label={`Pieza ${i + 1}`} autoComplete="off" maxLength={255}
+                      pattern=".*\S.*" title="Escribe el nombre de la pieza." required={obligatorio}
+                      value={p.pieza} onChange={cambiarPieza(i, "pieza")} />,
+                    <input key={`c${i}`} aria-label={`Cantidad ${i + 1}`} autoComplete="off" inputMode="numeric" required={obligatorio}
+                      pattern="[1-9]\d{0,5}" title="Número entero mayor que 0." value={p.cantidad}
+                      onChange={cambiarPieza(i, "cantidad")} />,
+                  ];
+                })}
+                <button type="button" className="fc-accion gm-mas"
+                  onClick={() => setPiezas((ps) => [...ps, { pieza: "", cantidad: "" }])}>
+                  <Plus size={16} aria-hidden="true" /> Añadir pieza
+                </button>
+              </fieldset>
+            ) : c.campo(editando.id ? editando : null, preventivo, setPreventivo)))}
           </Formulario>
         )}
       </AnimatePresence>

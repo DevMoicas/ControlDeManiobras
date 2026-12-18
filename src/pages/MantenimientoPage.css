@@ -28,6 +28,13 @@
   border: 1px solid #d1d5db; border-radius: 8px; font-weight: 500; cursor: pointer; }
 .gm-metodo label:has(input:checked) { border-color: var(--primary-blue, #2563eb); background: #eef4ff; }
 .gm-metodo input { accent-color: var(--primary-blue, #2563eb); }
+/* Piezas del gasto de stock: pieza ancha, cantidad corta, un renglón por pieza. */
+.gm-piezas { display: grid; grid-template-columns: 1fr 7rem; gap: 6px 8px; margin: 0; padding: 0; border: 0; }
+.gm-piezas legend { margin-bottom: 4px; padding: 0; font-size: 13px; font-weight: 600; color: #374151; }
+.gm-piezas > span { font-size: 12px; color: #475467; }
+.gm-piezas input { padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 8px; font: inherit; min-width: 0; }
+.gm-piezas input:user-invalid { border-color: #b42318; }
+.gm-mas { grid-column: 1 / -1; justify-self: start; display: inline-flex; align-items: center; gap: 4px; }
 .gm-acciones { display: flex; gap: 6px; white-space: nowrap; }
 /* Filtros por unidad/remolque: fila propia, alineada a la izquierda de la tabla. */
 .gm-filtros { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-start; gap: 12px 16px; margin-top: 16px; }
