@@ -158,12 +158,21 @@ function Registros({ pagina }) {
   // otro, como el registro: elegir uno vacía el otro.
   const [filtro, setFiltro] = useState({ campo: "", valor: "" });
   const filtrar = (campo) => (valor) => setFiltro(valor ? { campo, valor } : { campo: "", valor: "" });
+  // Gastos: vista Reparaciones (por defecto) o Stock (usuario, 2026-12-18). La
+  // filtra el backend (?tipo=), como el filtro por unidad. El stock no tiene
+  // unidad ni remolque: cambiar de vista quita el filtro.
+  const [vista, setVista] = useState("reparacion");
+  const enStock = conStock && vista === "stock";
+  const cambiarVista = (v) => { setVista(v); setFiltro({ campo: "", valor: "" }); };
 
   const cargar = useCallback(async () => {
     setCargando(true);
     try {
-      const data = await apiClient.get(filtro.valor
-        ? `${endpoint}?${filtro.campo}=${encodeURIComponent(filtro.valor)}` : endpoint);
+      const params = new URLSearchParams();
+      if (conStock) params.set("tipo", vista);
+      if (filtro.valor) params.set(filtro.campo, filtro.valor);
+      const consulta = params.toString();
+      const data = await apiClient.get(consulta ? `${endpoint}?${consulta}` : endpoint);
       // ponytail: solo la primera página de la API (60). Paginar cuando haya más.
       setFilas(data.results ?? data);
     } catch (err) {
@@ -171,7 +180,7 @@ function Registros({ pagina }) {
     } finally {
       setCargando(false);
     }
-  }, [endpoint, filtro, alerta]);
+  }, [endpoint, conStock, vista, filtro, alerta]);
 
   useEffect(() => { cargar(); }, [cargar]);
 
@@ -179,7 +188,7 @@ function Registros({ pagina }) {
     setUnidad(fila.unidad ?? "");
     setRemolque(fila.remolque ?? "");
     setPreventivo(fila.preventivo ?? false);
-    setTipo(fila.tipo ?? "reparacion");
+    setTipo(fila.tipo ?? vista);   // uno nuevo nace del tipo de la vista abierta
     setPiezas(fila.piezas?.length
       ? fila.piezas.map((p) => ({ pieza: p.pieza, cantidad: String(p.cantidad) })) : piezasVacias());
     setEditando(fila);
@@ -212,7 +221,8 @@ function Registros({ pagina }) {
         ? enviarCambio(`${endpoint}${editando.id}/`, datos)
         : enviarNuevo(endpoint, datos));
       setEditando(null);
-      cargar();
+      // Si se guardó en el otro tipo, se pasa a su vista para que se vea.
+      if (conStock && tipo !== vista) cambiarVista(tipo); else cargar();
     } catch (err) {
       alerta({ tipo: "error", msg: err.message?.startsWith("HTTP 400")
         ? "Revisa los datos: falta algo o hay un valor no válido." : err.message });
@@ -236,7 +246,7 @@ function Registros({ pagina }) {
     }
   };
 
-  const columnas = 1 + campos.length + 1;
+  const columnas = (enStock ? 0 : 1) + campos.length + 1;
 
   return (
     <div className="nomina-container">
@@ -244,6 +254,15 @@ function Registros({ pagina }) {
         <h1 className="noeco-title">{titulo}</h1>
         <p className="cp-lead">{lead}</p>
       </header>
+
+      {conStock && (
+        <div className="fz-pestanas" role="tablist" aria-label="Tipo de gasto">
+          {[["reparacion", "Reparaciones"], ["stock", "Stock"]].map(([v, t]) => (
+            <button key={v} role="tab" aria-selected={vista === v}
+              className={vista === v ? "activo" : ""} onClick={() => cambiarVista(v)}>{t}</button>
+          ))}
+        </div>
+      )}
 
       <div className="toolbar">
         <div className="np-resumen">{filas.length} registros</div>
@@ -255,7 +274,7 @@ function Registros({ pagina }) {
       </div>
 
       {/* Filtros sobre la esquina izquierda de la tabla (usuario, 2026-11-26). */}
-      <div className="gm-filtros">
+      {!enStock && <div className="gm-filtros">
         <div className="fz-campo-tipo">Filtrar por unidad
           <PlacasSelector currentValue={filtro.campo === "unidad" ? filtro.valor : ""} onSelect={filtrar("unidad")} />
         </div>
@@ -263,14 +282,14 @@ function Registros({ pagina }) {
           <RemolqueSelector currentValue={filtro.campo === "remolque" ? filtro.valor : ""} onSelect={filtrar("remolque")} mostrarEco />
         </div>
         {filtro.valor && <button className="fc-accion" onClick={() => filtrar("")("")}>Quitar filtro</button>}
-      </div>
+      </div>}
 
       <div className="table-responsive">
         <table className="nomina-table">
           <thead>
             <tr>
-              <th>Vehículo/Remolque</th>
-              {campos.map((c) => <th key={c.name}>{c.label}</th>)}
+              {!enStock && <th>Vehículo/Remolque</th>}
+              {campos.map((c) => <th key={c.name}>{enStock && c.name === "descripcion" ? "Piezas" : c.label}</th>)}
               <th aria-label="Acciones" />
             </tr>
           </thead>
@@ -278,11 +297,12 @@ function Registros({ pagina }) {
             {cargando && filas.length === 0 ? (
               <tr><td colSpan={columnas} className="np-vacio">Cargando…</td></tr>
             ) : filas.length === 0 ? (
-              <tr><td colSpan={columnas} className="np-vacio">{filtro.valor ? `Sin registros de ${filtro.valor}.` : vacio}</td></tr>
+              <tr><td colSpan={columnas} className="np-vacio">
+                {filtro.valor ? `Sin registros de ${filtro.valor}.` : enStock ? "Aún no hay compras de stock." : vacio}</td></tr>
             ) : filas.map((g) => (
               <tr key={g.id}>
                 {/* Uno u otro: comparten columna (usuario, 2026-11-25). */}
-                <td>{vehiculo(g)}</td>
+                {!enStock && <td>{vehiculo(g)}</td>}
                 {campos.map((c) => (
                   <td key={c.name} style={c.numerica ? { fontVariantNumeric: "tabular-nums" } : undefined}>{c.celda(g)}</td>
                 ))}
