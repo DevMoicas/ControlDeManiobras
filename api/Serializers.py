@@ -102,7 +102,9 @@ class GastoMantenimientoSerializer(_UnidadORemolqueSerializer):
     class Meta(_UnidadORemolqueSerializer.Meta):
         model = GastoMantenimiento
         extra_kwargs = {**_UnidadORemolqueSerializer.Meta.extra_kwargs,
-                        'proveedor': {'allow_null': True}, 'no_factura': {'allow_null': True}}
+                        'proveedor': {'allow_null': True}, 'no_factura': {'allow_null': True},
+                        # En stock no hay descripcion; validate() la exige en reparacion.
+                        'descripcion': {'required': False, 'allow_null': True}}
 
     # Opcionales: el null que manda el apiClient se guarda como ''.
     def validate_proveedor(self, value):
@@ -110,6 +112,40 @@ class GastoMantenimientoSerializer(_UnidadORemolqueSerializer):
 
     def validate_no_factura(self, value):
         return (value or '').strip()
+
+    def validate_descripcion(self, value):
+        return (value or '').strip()
+
+    def validate(self, attrs):
+        # Stock (usuario, 2026-12-18): sin vehiculo ni remolque y con piezas;
+        # la reparacion sigue como estaba y no guarda piezas.
+        tipo = attrs.get('tipo', getattr(self.instance, 'tipo', 'reparacion'))
+        if tipo != 'stock':
+            attrs = super().validate(attrs)
+            if not attrs.get('descripcion', getattr(self.instance, 'descripcion', '')):
+                raise serializers.ValidationError({'descripcion': 'Describe el gasto.'})
+            attrs['piezas'] = []
+            return attrs
+        if attrs.get('unidad', getattr(self.instance, 'unidad', '')) or \
+                attrs.get('remolque', getattr(self.instance, 'remolque', '')):
+            raise serializers.ValidationError('Un gasto de stock no lleva vehículo ni remolque.')
+        piezas = attrs.get('piezas', getattr(self.instance, 'piezas', None))
+        if isinstance(piezas, list) and len(piezas) > 200:
+            raise serializers.ValidationError({'piezas': 'Máximo 200 piezas por gasto.'})
+        limpias = []
+        for p in piezas if isinstance(piezas, list) else [None]:
+            nombre = p.get('pieza') if isinstance(p, dict) else None
+            cantidad = p.get('cantidad') if isinstance(p, dict) else None
+            # bool es int en Python: True no es una cantidad.
+            if not (isinstance(nombre, str) and nombre.strip() and len(nombre) <= 255
+                    and isinstance(cantidad, int) and not isinstance(cantidad, bool)
+                    and 1 <= cantidad <= 1_000_000):
+                raise serializers.ValidationError(
+                    {'piezas': 'Cada pieza lleva nombre y una cantidad entera mayor que 0.'})
+            limpias.append({'pieza': nombre.strip(), 'cantidad': cantidad})
+        if not limpias:
+            raise serializers.ValidationError({'piezas': 'Añade al menos una pieza.'})
+        return {**attrs, 'unidad': '', 'remolque': '', 'descripcion': '', 'piezas': limpias}
 
 class ChoferSerializer(serializers.ModelSerializer):
     class Meta:

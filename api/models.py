@@ -2222,18 +2222,30 @@ class Mantenimiento(models.Model):
 
 class GastoMantenimiento(models.Model):
     """Lo que costo un mantenimiento (Viajes > Gastos > Gastos mantenimiento,
-    usuario 2026-11-25). Unidad O remolque, igual que Mantenimiento."""
-    METODOS_PAGO = [('efectivo', 'Efectivo'), ('tdc', 'TDC'), ('tdd', 'TDD')]
+    usuario 2026-11-25). Unidad O remolque, igual que Mantenimiento.
 
+    Stock (usuario, 2026-12-18): piezas compradas para un inventario futuro; sin
+    unidad ni remolque y con `piezas` en vez de `descripcion`. Lo valida el
+    serializer."""
+    METODOS_PAGO = [('efectivo', 'Efectivo'), ('tdc', 'TDC'), ('tdd', 'TDD'),
+                    ('transferencia', 'Transferencia')]
+    TIPOS = [('reparacion', 'Reparación'), ('stock', 'Stock')]
+
+    # db_default: el backend viejo inserta sin la columna mientras se despliega.
+    tipo        = models.CharField(max_length=10, choices=TIPOS, default='reparacion',
+                                   db_default='reparacion')
     unidad      = models.CharField(max_length=100, blank=True, default='')
     remolque    = models.CharField(max_length=255, blank=True, default='')
-    descripcion = models.TextField()
+    descripcion = models.TextField(blank=True)
+    # [{"pieza": "Filtro", "cantidad": 4}, ...]. null en lo de antes de la 0102.
+    # ponytail: JSON; pasar a una tabla de piezas cuando exista el inventario.
+    piezas      = models.JSONField(null=True, blank=True)
     # Texto libre y opcionales (usuario, 2026-11-25).
     proveedor   = models.CharField(max_length=255, blank=True, default='')
     no_factura  = models.CharField(max_length=100, blank=True, default='')
     monto       = models.DecimalField(max_digits=12, decimal_places=2,
                                       validators=[MinValueValidator(0)])
-    metodo_pago = models.CharField(max_length=10, choices=METODOS_PAGO)
+    metodo_pago = models.CharField(max_length=20, choices=METODOS_PAGO)
     fecha       = models.DateField()
     creado_en   = models.DateTimeField(auto_now_add=True)
 
@@ -2242,7 +2254,7 @@ class GastoMantenimiento(models.Model):
         ordering = ['-fecha', '-id']
 
     def __str__(self):
-        return f"{self.unidad or self.remolque} · {self.monto}"
+        return f"{self.unidad or self.remolque or 'Stock'} · {self.monto}"
 
 
 class CasetaTag(models.Model):

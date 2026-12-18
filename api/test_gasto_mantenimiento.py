@@ -136,6 +136,49 @@ class GastoMantenimientoTests(Base):
         r = self.cliente.post(GASTO, self.datos(proveedor=' Refaccionaria X '), format='json')
         self.assertEqual(r.data['proveedor'], 'Refaccionaria X')
 
+    def test_transferencia(self):
+        # Metodo nuevo (usuario, 2026-12-18), en reparacion y en stock.
+        r = self.cliente.post(GASTO, self.datos(metodo_pago='transferencia'), format='json')
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(r.data['tipo'], 'reparacion')   # sin tipo: como antes
+
+    # Stock (usuario, 2026-12-18): piezas compradas para el inventario, sin
+    # vehiculo ni remolque y con la lista de piezas en vez de la descripcion.
+    def stock(self, **cambios):
+        return self.datos(**{'tipo': 'stock', 'remolque': None, 'descripcion': None,
+                             'piezas': [{'pieza': ' Filtro de aceite ', 'cantidad': 4},
+                                        {'pieza': 'Balata', 'cantidad': 2}], **cambios})
+
+    def test_stock_sin_vehiculo_con_piezas(self):
+        r = self.cliente.post(GASTO, self.stock(metodo_pago='transferencia'), format='json')
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual((r.data['unidad'], r.data['remolque'], r.data['descripcion']), ('', '', ''))
+        self.assertEqual(r.data['piezas'], [{'pieza': 'Filtro de aceite', 'cantidad': 4},
+                                            {'pieza': 'Balata', 'cantidad': 2}])
+
+    def test_stock_valida_piezas_y_sin_vehiculo(self):
+        malos = [
+            self.stock(remolque='REM123'),                          # stock no lleva remolque
+            self.stock(piezas=[]),                                  # al menos una pieza
+            self.stock(piezas=[{'pieza': '', 'cantidad': 1}]),      # sin nombre
+            self.stock(piezas=[{'pieza': 'Balata', 'cantidad': 0}]),
+            self.stock(piezas=[{'pieza': 'Balata', 'cantidad': 1.5}]),
+            self.stock(piezas=[{'pieza': 'Balata'}]),
+            self.stock(piezas='Balata'),
+            self.stock(tipo='otro'),
+            self.stock(piezas=[{'pieza': 'Balata', 'cantidad': 1}] * 201),   # tope de renglones
+        ]
+        for datos in malos:
+            self.assertEqual(self.cliente.post(GASTO, datos, format='json').status_code, 400, datos)
+
+    def test_reparacion_sigue_igual(self):
+        # La reparacion sigue pidiendo descripcion y vehiculo o remolque, y no guarda piezas.
+        self.assertEqual(self.cliente.post(GASTO, self.datos(descripcion=''), format='json').status_code, 400)
+        self.assertEqual(self.cliente.post(GASTO, self.datos(remolque=None), format='json').status_code, 400)
+        r = self.cliente.post(GASTO, self.datos(piezas=[{'pieza': 'Balata', 'cantidad': 1}]), format='json')
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(r.data['piezas'], [])
+
 
 class NoEcoRemolqueTests(Base):
     def test_no_eco_vacio_no_choca_y_repetido_si(self):
