@@ -166,6 +166,7 @@ function Registros({ pagina }) {
   const cambiarVista = (v) => { setVista(v); setFiltro({ campo: "", valor: "" }); };
 
   const cargar = useCallback(async () => {
+    if (vista === "inventario") return;   // su tabla la carga <Inventario>
     setCargando(true);
     try {
       const params = new URLSearchParams();
@@ -257,13 +258,15 @@ function Registros({ pagina }) {
 
       {conStock && (
         <div className="fz-pestanas" role="tablist" aria-label="Tipo de gasto">
-          {[["reparacion", "Reparaciones"], ["stock", "Stock"]].map(([v, t]) => (
+          {[["reparacion", "Reparaciones"], ["stock", "Stock"], ["inventario", "Inventario"]].map(([v, t]) => (
             <button key={v} role="tab" aria-selected={vista === v}
               className={vista === v ? "activo" : ""} onClick={() => cambiarVista(v)}>{t}</button>
           ))}
         </div>
       )}
 
+      {/* Inventario: solo consulta; las piezas entran registrando en Stock. */}
+      {vista === "inventario" ? <Inventario endpoint={endpoint} /> : <>
       <div className="toolbar">
         <div className="np-resumen">{filas.length} registros</div>
         <div className="toolbar-acciones">
@@ -317,6 +320,7 @@ function Registros({ pagina }) {
           </tbody>
         </table>
       </div>
+      </>}
 
       <AnimatePresence>
         {editando && (
@@ -369,6 +373,49 @@ function Registros({ pagina }) {
         )}
       </AnimatePresence>
     </div>
+  );
+}
+
+// Pestaña Inventario (usuario, 2026-12-18): cada pieza con lo comprado en
+// Stock. La suma la hace el backend sobre todos los gastos, no solo los 60 de
+// la primera página. Aún no hay salidas: lo disponible es lo comprado.
+function Inventario({ endpoint }) {
+  const alerta = useAlerta();
+  const [piezas, setPiezas] = useState(null);   // null: cargando
+
+  useEffect(() => {
+    let vigente = true;
+    apiClient.get(`${endpoint}inventario/`)
+      .then((data) => { if (vigente) setPiezas(data); })
+      .catch((err) => { if (vigente) { setPiezas([]); alerta({ tipo: "error", msg: err.message }); } });
+    return () => { vigente = false; };
+  }, [endpoint, alerta]);
+
+  return (
+    <>
+      <div className="toolbar">
+        <div className="np-resumen">{piezas ? `${piezas.length} piezas` : ""}</div>
+      </div>
+      <div className="table-responsive">
+        <table className="nomina-table">
+          <thead>
+            <tr><th>Pieza</th><th>Cantidad disponible</th></tr>
+          </thead>
+          <tbody>
+            {piezas === null ? (
+              <tr><td colSpan={2} className="np-vacio">Cargando…</td></tr>
+            ) : piezas.length === 0 ? (
+              <tr><td colSpan={2} className="np-vacio">Aún no hay piezas: se suman al registrar un gasto de Stock.</td></tr>
+            ) : piezas.map((p) => (
+              <tr key={p.pieza}>
+                <td>{p.pieza}</td>
+                <td style={{ fontVariantNumeric: "tabular-nums" }}>{p.cantidad.toLocaleString("es-MX")}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }
 
