@@ -203,9 +203,14 @@ function Registros({ pagina }) {
         ? { ...Object.fromEntries(new FormData(e.target)), unidad: "", remolque: "",
             piezas: llenas.map((p) => ({ pieza: p.pieza.trim(), cantidad: Number(p.cantidad) })) }
         : { ...Object.fromEntries(new FormData(e.target)), unidad, remolque };
+      // Las piezas son objetos: el post/patch normal (sanitizarPayload) deja
+      // pasar solo listas de enteros y las aplastaría a []. El stock va por la
+      // variante anidada; su cuerpo ya está armado y recortado aquí arriba.
+      const [enviarNuevo, enviarCambio] = stock
+        ? [apiClient.postAnidado, apiClient.patchAnidado] : [apiClient.post, apiClient.patch];
       await (editando.id
-        ? apiClient.patch(`${endpoint}${editando.id}/`, datos)
-        : apiClient.post(endpoint, datos));
+        ? enviarCambio(`${endpoint}${editando.id}/`, datos)
+        : enviarNuevo(endpoint, datos));
       setEditando(null);
       cargar();
     } catch (err) {
