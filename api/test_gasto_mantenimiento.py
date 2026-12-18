@@ -181,6 +181,14 @@ class GastoMantenimientoTests(Base):
         for datos in malos:
             self.assertEqual(self.cliente.post(GASTO, datos, format='json').status_code, 400, datos)
 
+    def test_filtra_por_tipo(self):
+        # Dos vistas en la pagina (usuario, 2026-12-18): reparaciones y stock.
+        self.cliente.post(GASTO, self.datos(), format='json')
+        self.cliente.post(GASTO, self.stock(), format='json')
+        for tipo in ('reparacion', 'stock'):
+            filas = self.cliente.get(f'{GASTO}?tipo={tipo}').data['results']
+            self.assertEqual([f['tipo'] for f in filas], [tipo])
+
     def test_reparacion_sigue_igual(self):
         # La reparacion sigue pidiendo descripcion y vehiculo o remolque, y no guarda piezas.
         self.assertEqual(self.cliente.post(GASTO, self.datos(descripcion=''), format='json').status_code, 400)

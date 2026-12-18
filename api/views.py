@@ -1175,6 +1175,8 @@ class MantenimientoViewSet(_UnidadORemolqueViewSet):
 class GastoMantenimientoViewSet(_UnidadORemolqueViewSet):
     queryset         = GastoMantenimiento.objects.all()
     serializer_class = GastoMantenimientoSerializer
+    # Vistas Reparaciones / Stock de la pagina (usuario, 2026-12-18): ?tipo=.
+    filterset_fields = [*_UnidadORemolqueViewSet.filterset_fields, 'tipo']
 
 class ChoferViewSet(viewsets.ModelViewSet):
     queryset = Chofer.objects.all().order_by('id')
