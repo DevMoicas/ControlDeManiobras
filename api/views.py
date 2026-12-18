@@ -1178,6 +1178,23 @@ class GastoMantenimientoViewSet(_UnidadORemolqueViewSet):
     # Vistas Reparaciones / Stock de la pagina (usuario, 2026-12-18): ?tipo=.
     filterset_fields = [*_UnidadORemolqueViewSet.filterset_fields, 'tipo']
 
+    @action(detail=False, methods=['get'])
+    def inventario(self, request):
+        """Pestana Inventario (usuario, 2026-12-18): cada pieza con lo comprado
+        en todos los gastos de stock. Mismo nombre sin importar mayusculas ni
+        espacios; se ensena como se escribio la primera vez. Aun no hay salidas
+        de piezas: lo disponible es lo comprado.
+        ponytail: suma en Python sobre todos los gastos de stock; pasar a SQL
+        (jsonb_array_elements) o a una tabla de inventario si crecen a miles."""
+        piezas = {}
+        for lista in GastoMantenimiento.objects.filter(tipo='stock').order_by('id') \
+                .values_list('piezas', flat=True):
+            for p in lista or []:
+                clave = ' '.join(p['pieza'].split()).casefold()
+                fila = piezas.setdefault(clave, {'pieza': p['pieza'].strip(), 'cantidad': 0})
+                fila['cantidad'] += p['cantidad']
+        return Response([piezas[k] for k in sorted(piezas)])
+
 class ChoferViewSet(viewsets.ModelViewSet):
     queryset = Chofer.objects.all().order_by('id')
     serializer_class = ChoferSerializer

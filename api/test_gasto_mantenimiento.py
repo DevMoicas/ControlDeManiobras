@@ -189,6 +189,20 @@ class GastoMantenimientoTests(Base):
             filas = self.cliente.get(f'{GASTO}?tipo={tipo}').data['results']
             self.assertEqual([f['tipo'] for f in filas], [tipo])
 
+    def test_inventario_suma_el_stock(self):
+        # Pestana Inventario (usuario, 2026-12-18): cada pieza con lo comprado en
+        # stock. Mismo nombre sin importar mayusculas ni espacios; la reparacion no cuenta.
+        self.cliente.post(GASTO, self.stock(), format='json')     # Filtro de aceite 4, Balata 2
+        self.cliente.post(GASTO, self.stock(piezas=[{'pieza': 'balata ', 'cantidad': 3},
+                                                    {'pieza': 'Bujía', 'cantidad': 1}]), format='json')
+        self.cliente.post(GASTO, self.datos(), format='json')
+        r = self.cliente.get(f'{GASTO}inventario/')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.data, [{'pieza': 'Balata', 'cantidad': 5},
+                                  {'pieza': 'Bujía', 'cantidad': 1},
+                                  {'pieza': 'Filtro de aceite', 'cantidad': 4}])
+        self.assertEqual(APIClient().get(f'{GASTO}inventario/').status_code, 401)
+
     def test_reparacion_sigue_igual(self):
         # La reparacion sigue pidiendo descripcion y vehiculo o remolque, y no guarda piezas.
         self.assertEqual(self.cliente.post(GASTO, self.datos(descripcion=''), format='json').status_code, 400)
