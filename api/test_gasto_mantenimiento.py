@@ -155,6 +155,16 @@ class GastoMantenimientoTests(Base):
         self.assertEqual((r.data['unidad'], r.data['remolque'], r.data['descripcion']), ('', '', ''))
         self.assertEqual(r.data['piezas'], [{'pieza': 'Filtro de aceite', 'cantidad': 4},
                                             {'pieza': 'Balata', 'cantidad': 2}])
+        # Cuerpo tal cual lo manda el frontend (postAnidado, sin sanitizar):
+        # opcionales en '' y sin descripcion.
+        cuerpo = {'tipo': 'stock', 'fecha': '2026-12-18', 'proveedor': '', 'no_factura': '',
+                  'monto': '850.00', 'metodo_pago': 'efectivo', 'unidad': '', 'remolque': '',
+                  'piezas': [{'pieza': 'Filtro', 'cantidad': 2}, {'pieza': 'Balata', 'cantidad': 4}]}
+        r = self.cliente.post(GASTO, cuerpo, format='json')
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(len(r.data['piezas']), 2)
+        r = self.cliente.patch(f"{GASTO}{r.data['id']}/", {**cuerpo, 'piezas': [{'pieza': 'Filtro', 'cantidad': 3}]}, format='json')
+        self.assertEqual((r.status_code, r.data['piezas']), (200, [{'pieza': 'Filtro', 'cantidad': 3}]))
 
     def test_stock_valida_piezas_y_sin_vehiculo(self):
         malos = [
