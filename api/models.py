@@ -2210,6 +2210,9 @@ class Mantenimiento(models.Model):
     kilometraje       = models.DecimalField(max_digits=20, decimal_places=10,
                                             validators=[MinValueValidator(0)])
     descripcion_pieza = models.TextField()
+    # Lo que se uso del inventario (usuario, 2026-12-23), como las compras:
+    # [{"pieza": "Filtro", "cantidad": 2}, ...]. null en lo de antes de la 0103.
+    piezas            = models.JSONField(null=True, blank=True)
     creado_en         = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -2224,7 +2227,7 @@ class GastoMantenimiento(models.Model):
     """Lo que costo un mantenimiento (Viajes > Gastos > Gastos mantenimiento,
     usuario 2026-11-25). Unidad O remolque, igual que Mantenimiento.
 
-    Stock (usuario, 2026-12-18): piezas compradas para un inventario futuro; sin
+    Stock (usuario, 2026-12-18): piezas compradas para el inventario; sin
     unidad ni remolque y con `piezas` en vez de `descripcion`. Lo valida el
     serializer."""
     METODOS_PAGO = [('efectivo', 'Efectivo'), ('tdc', 'TDC'), ('tdd', 'TDD'),
@@ -2238,7 +2241,7 @@ class GastoMantenimiento(models.Model):
     remolque    = models.CharField(max_length=255, blank=True, default='')
     descripcion = models.TextField(blank=True)
     # [{"pieza": "Filtro", "cantidad": 4}, ...]. null en lo de antes de la 0102.
-    # ponytail: JSON; pasar a una tabla de piezas cuando exista el inventario.
+    # ponytail: JSON; pasar a una tabla de piezas si hacen falta codigos o minimos.
     piezas      = models.JSONField(null=True, blank=True)
     # Texto libre y opcionales (usuario, 2026-11-25).
     proveedor   = models.CharField(max_length=255, blank=True, default='')
@@ -2255,6 +2258,24 @@ class GastoMantenimiento(models.Model):
 
     def __str__(self):
         return f"{self.unidad or self.remolque or 'Stock'} · {self.monto}"
+
+
+class AjusteInventario(models.Model):
+    """Correccion a mano del inventario de piezas (usuario, 2026-12-23): la
+    diferencia entre lo contado y lo que decia el sistema. Solo se anade: ni la
+    API ni el rol estandar de la base editan o borran. Ver inventario.py."""
+    pieza     = models.CharField(max_length=255)
+    cantidad  = models.IntegerField()   # + entra, - sale
+    motivo    = models.CharField(max_length=255)
+    usuario   = models.CharField(max_length=150)
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        managed  = True
+        ordering = ['-id']
+
+    def __str__(self):
+        return f"{self.pieza} · {self.cantidad:+d}"
 
 
 class CasetaTag(models.Model):

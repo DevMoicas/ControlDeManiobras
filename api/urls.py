@@ -5,6 +5,7 @@ from rest_framework_simplejwt.views import TokenRefreshView, TokenBlacklistView
 
 from .bitacora import BitacoraViewSet
 from .historial_empleados import HistorialEmpleadosView
+from .inventario import InventarioViewSet
 from .mantenimiento_preventivo import MantenimientoPreventivoView
 from .casetas_tag import CasetaTagViewSet
 from .dashboards import DashboardViewSet
@@ -54,6 +55,8 @@ from .views import (
 router = DefaultRouter()
 router.register(r'tractos',   TractoViewSet,   basename='tractos')
 router.register(r'remolques', RemolqueViewSet, basename='remolques')
+# Antes que gastos-mantenimiento: si no, su detalle tomaria 'inventario' por un id.
+router.register(r'gastos-mantenimiento/inventario', InventarioViewSet, basename='inventario')
 router.register(r'gastos-mantenimiento', GastoMantenimientoViewSet, basename='gastos-mantenimiento')
 router.register(r'mantenimientos', MantenimientoViewSet, basename='mantenimientos')
 router.register(r'gastos-tag', CasetaTagViewSet, basename='gastos-tag')

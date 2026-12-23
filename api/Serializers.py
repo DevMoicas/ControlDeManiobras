@@ -14,6 +14,7 @@ from django_otp import devices_for_user, match_token
 from .db_context import get_db_alias
 from . import confianza
 from .facturacion import puede_finanzas, ve_rendimiento
+from .inventario import limpiar_piezas
 
 class TractoSerializer(serializers.ModelSerializer):
     class Meta:
@@ -88,6 +89,9 @@ class MantenimientoSerializer(_UnidadORemolqueSerializer):
     def validate_descripcion_pieza(self, value):
         return value or ''      # el null que manda el apiClient se guarda como ''
 
+    def validate_piezas(self, value):
+        return limpiar_piezas(value or [])   # si alcanzan, lo mira inventario.mover()
+
     def validate(self, attrs):
         # La pieza es opcional solo en un preventivo (usuario, 2026-12-16).
         attrs = super().validate(attrs)
@@ -129,20 +133,10 @@ class GastoMantenimientoSerializer(_UnidadORemolqueSerializer):
         if attrs.get('unidad', getattr(self.instance, 'unidad', '')) or \
                 attrs.get('remolque', getattr(self.instance, 'remolque', '')):
             raise serializers.ValidationError('Un gasto de stock no lleva vehículo ni remolque.')
-        piezas = attrs.get('piezas', getattr(self.instance, 'piezas', None))
-        if isinstance(piezas, list) and len(piezas) > 200:
-            raise serializers.ValidationError({'piezas': 'Máximo 200 piezas por gasto.'})
-        limpias = []
-        for p in piezas if isinstance(piezas, list) else [None]:
-            nombre = p.get('pieza') if isinstance(p, dict) else None
-            cantidad = p.get('cantidad') if isinstance(p, dict) else None
-            # bool es int en Python: True no es una cantidad.
-            if not (isinstance(nombre, str) and nombre.strip() and len(nombre) <= 255
-                    and isinstance(cantidad, int) and not isinstance(cantidad, bool)
-                    and 1 <= cantidad <= 1_000_000):
-                raise serializers.ValidationError(
-                    {'piezas': 'Cada pieza lleva nombre y una cantidad entera mayor que 0.'})
-            limpias.append({'pieza': nombre.strip(), 'cantidad': cantidad})
+        try:
+            limpias = limpiar_piezas(attrs.get('piezas', getattr(self.instance, 'piezas', None)) or [])
+        except serializers.ValidationError as e:
+            raise serializers.ValidationError({'piezas': e.detail})
         if not limpias:
             raise serializers.ValidationError({'piezas': 'Añade al menos una pieza.'})
         return {**attrs, 'unidad': '', 'remolque': '', 'descripcion': '', 'piezas': limpias}
