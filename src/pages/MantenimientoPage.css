@@ -11,7 +11,7 @@
   padding: 16px;
   background: rgba(15, 23, 42, 0.45);
 }
-.gm-dialogo { background: #fff; max-height: calc(100vh - 32px); overflow-y: auto; }
+.gm-dialogo { background: #fff; max-height: calc(100vh - 32px); overflow-y: auto; overscroll-behavior: contain; }
 .gm-dialogo textarea {
   padding: 8px 10px;
   border: 1px solid #d1d5db;
@@ -22,18 +22,26 @@
 }
 .gm-nota { margin: -4px 0 0; font-size: 12px; color: #475467; }
 /* Método de pago: tres opciones visibles, una sola elegible. */
-.gm-metodo { display: flex; gap: 8px; margin: 0; padding: 0; border: 0; }
+.gm-metodo { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; }
 .gm-metodo legend { margin-bottom: 4px; padding: 0; font-size: 13px; font-weight: 600; color: #374151; }
 .gm-metodo label { display: flex; align-items: center; gap: 6px; padding: 7px 12px;
   border: 1px solid #d1d5db; border-radius: 8px; font-weight: 500; cursor: pointer; }
 .gm-metodo label:has(input:checked) { border-color: var(--primary-blue, #2563eb); background: #eef4ff; }
 .gm-metodo input { accent-color: var(--primary-blue, #2563eb); }
 /* Piezas del gasto de stock: pieza ancha, cantidad corta, un renglón por pieza. */
-.gm-piezas { display: grid; grid-template-columns: 1fr 7rem; gap: 6px 8px; margin: 0; padding: 0; border: 0; }
+.gm-piezas { display: grid; grid-template-columns: 1fr 7rem; gap: 6px 8px; margin: 0; padding: 0; border: 0; font-size: 13px; }
 .gm-piezas legend { margin-bottom: 4px; padding: 0; font-size: 13px; font-weight: 600; color: #374151; }
 .gm-piezas > span { font-size: 12px; color: #475467; }
-.gm-piezas input { padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 8px; font: inherit; min-width: 0; }
-.gm-piezas input:user-invalid { border-color: #b42318; }
+.gm-piezas :is(input, select) { padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 8px; font: inherit; min-width: 0; }
+.gm-piezas :is(input, select):user-invalid { border-color: #b42318; }
+/* Piezas usadas en un mantenimiento: lo mismo y un botón para quitar el renglón. */
+.gm-usadas { grid-template-columns: 1fr 5.5rem auto; }
+.gm-usadas .gm-nota { grid-column: 1 / -1; margin: 0; }
+.gm-usadas select { background: #fff; color: inherit; }
+.gm-quitar { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; }
+/* Mantenimiento tiene 7 columnas: sin el ancho mínimo de .nomina-table, las
+   acciones caben en una pantalla de portátil. */
+.nomina-container .gm-compacta :is(th, td) { min-width: 0; padding-inline: 10px; }
 .gm-mas { grid-column: 1 / -1; justify-self: start; display: inline-flex; align-items: center; gap: 4px; }
 .gm-acciones { display: flex; gap: 6px; white-space: nowrap; }
 /* Filtros por unidad/remolque: fila propia, alineada a la izquierda de la tabla. */
