@@ -193,7 +193,7 @@ class InventarioTests(Base):
         self.assertEqual(AjusteInventario.objects.count(), 0)
 
     def test_quien_puede_ajustar(self):
-        for i, cargo in enumerate(('Mecánico', 'MECANICO', ' coordinador ')):
+        for i, cargo in enumerate(('Mecánico', 'MECANICO', ' coordinador ', 'Coordinador nocturno')):
             c = self.con_cargo(f'si{i}', cargo)
             self.assertEqual(c.get(f'{INVENTARIO}acceso/').data, {'ajustar': True}, cargo)
             self.assertEqual(self.ajustar(c, contada=10 + i).status_code, 201, cargo)

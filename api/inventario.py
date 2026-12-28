@@ -21,7 +21,7 @@ from .facturacion import ZONA_OPERACION, cargo_de
 from .models import AjusteInventario, GastoMantenimiento, Mantenimiento
 
 # Sin acentos: empleados.cargo es texto libre ('Mecánico', 'MECANICO').
-CARGOS_AJUSTE = {'MECANICO', 'COORDINADOR'}
+CARGOS_AJUSTE = {'MECANICO', 'COORDINADOR', 'COORDINADOR NOCTURNO'}
 MAXIMO = 1_000_000
 # Numero propio del candado de PostgreSQL; ningun otro sitio usa advisory locks.
 _CANDADO = 20261223
