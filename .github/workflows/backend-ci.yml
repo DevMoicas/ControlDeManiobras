@@ -88,10 +88,17 @@ jobs:
       # ¿Hace falta una excepción algún día? Se añade `--ignore-vuln <ID>` aquí
       # con el motivo y la condición de retirada en un comentario, igual que en
       # audit-excepciones.txt del frontend.
+      #
+      # Excepciones vigentes:
+      # - CVE-2026-137940 (pillow 13.0.0): un TIFF manipulado puede tumbar el
+      #   proceso al usar ImageMath. Ni este código ni las dependencias instaladas
+      #   usan ImageMath, y no hay versión corregida (2026-12-29).
+      #   RETIRAR en cuanto pillow publique el arreglo y se suba la versión, o
+      #   antes si se empieza a usar ImageMath.
       - name: Auditoría de dependencias (pip-audit)
         run: |
           pip install pip-audit
-          pip-audit -r requirements.txt --progress-spinner off
+          pip-audit -r requirements.txt --progress-spinner off --ignore-vuln CVE-2026-137940
 
   imagen:
     name: Imagen Docker + Carta Porte real
