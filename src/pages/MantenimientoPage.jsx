@@ -113,12 +113,12 @@ const PAGINAS = {
         name: "proveedor", label: "Proveedor",
         celda: (g) => g.proveedor || "—",
         // Opcional (usuario, 2026-11-25).
-        campo: (g) => <label key="proveedor">Proveedor (opcional)<input name="proveedor" maxLength={255} defaultValue={g?.proveedor ?? ""} /></label>,
+        campo: (g) => <label key="proveedor">Proveedor<input name="proveedor" maxLength={255} defaultValue={g?.proveedor ?? ""} /></label>,
       },
       {
         name: "no_factura", label: "No. Factura",
         celda: (g) => g.no_factura || "—",
-        campo: (g) => <label key="no_factura">No. Factura (opcional)<input name="no_factura" maxLength={100} defaultValue={g?.no_factura ?? ""} /></label>,
+        campo: (g) => <label key="no_factura">No. Factura<input name="no_factura" maxLength={100} defaultValue={g?.no_factura ?? ""} /></label>,
       },
       {
         ...texto("descripcion", "Descripción del gasto"),
@@ -401,7 +401,7 @@ function PiezasUsadas({ inventario, fallo, propias, piezas, llenas, cambiarPieza
   const hay = (p) => p.cantidad + propias.reduce((n, x) => n + (clave(x.pieza) === clave(p.pieza) ? x.cantidad : 0), 0);
   return (
     <fieldset className="gm-piezas gm-usadas">
-      <legend>Piezas usadas del inventario (opcional)</legend>
+      <legend>Piezas usadas del inventario</legend>
       {inventario?.length === 0 && <p className="gm-nota">No hay piezas en el inventario.</p>}
       {fallo && <p className="gm-nota" role="alert">No se pudo cargar el inventario. Cierra y vuelve a abrir para reintentar.</p>}
       <span aria-hidden="true">Pieza</span>
